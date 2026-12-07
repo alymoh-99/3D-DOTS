@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "3d-dots"
+version = "0.1.0"
+description = "3D DOTS: turn Python point/edge geometry into a fast, part-colored WebGL viewer"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "3d-dots contributors" }]
+keywords = ["webgl", "threejs", "point-cloud", "wireframe", "visualization", "numpy"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = ["numpy>=1.23"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+dev = ["pytest>=7", "build>=1.0"]
+publish = ["build>=1.0", "twine>=5"]
+
+[project.scripts]
+3ddots = "threeddots.cli:main"
+3ddots-watch = "threeddots.cli:watch_main"
+3ddots-demo = "threeddots.viewer:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["threeddots*"]
+
+[tool.setuptools.package-data]
+threeddots = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
