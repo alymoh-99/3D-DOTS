@@ -267,6 +267,26 @@ python examples/spacecraft_test.py --no-live
 python examples/spacecraft_test.py --live-seconds 2 --no-open --quality high
 ```
 
+## Stress-test project
+
+A dedicated multi-module simulation lives in
+[examples/stress_test](https://github.com/alymoh-99/3D-DOTS/tree/main/examples/stress_test).
+It builds an 11-part orbital assembly with rotating habitat, solar wings,
+radiators, articulated arm, engines, sensor dish, cargo pods, and a modal shield.
+
+```bash
+pip install -e ".[test]"
+python examples/stress_test/run_stress.py validate
+python examples/stress_test/run_stress.py benchmark
+python examples/stress_test/run_stress.py export --quality high --frames 90
+python examples/stress_test/run_stress.py live --quality high --frames 90
+```
+
+It exercises `1x`/`2x`/`4x`, `medium`/`high`, part colorization, animation
+scrubbing, and the high-4x surface/guard pipeline. See the
+[stress-test README](https://github.com/alymoh-99/3D-DOTS/blob/main/examples/stress_test/README.md)
+for the architecture, part map, benchmark matrix, and tests.
+
 ## Package layout
 
 ```text
@@ -280,6 +300,7 @@ src/threeddots/
   demo.py          # built-in orbital wave
   __main__.py
 examples/
+  stress_test/     # isolated 3D DOTS stress benchmark (not packaged)
 tests/
 ```
 
