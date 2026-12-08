@@ -1,21 +1,21 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "3d-dots"
-version = "0.1.0"
+version = "0.1.1"
 description = "3D DOTS: turn Python point/edge geometry into a fast, part-colored WebGL viewer"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "3d-dots contributors" }]
 keywords = ["webgl", "threejs", "point-cloud", "wireframe", "visualization", "numpy"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -23,6 +23,11 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Visualization",
 ]
 dependencies = ["numpy>=1.23"]
+
+[project.urls]
+Homepage = "https://github.com/alysonmoh-lgtm/3D-DOTS"
+Source = "https://github.com/alysonmoh-lgtm/3D-DOTS"
+Issues = "https://github.com/alysonmoh-lgtm/3D-DOTS/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]

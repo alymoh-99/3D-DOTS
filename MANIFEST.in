@@ -1,0 +1,7 @@
+include README.md
+include LICENSE
+include pyproject.toml
+include setup.cfg
+include PUBLISHING.md
+recursive-include examples *.py
+recursive-include tests *.py
