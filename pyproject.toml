@@ -4,14 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "3d-dots"
-version = "0.1.1"
+version = "0.2.0"
 description = "3D DOTS: turn Python point/edge geometry into a fast, part-colored WebGL viewer"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "3d-dots contributors" }]
-keywords = ["webgl", "threejs", "point-cloud", "wireframe", "visualization", "numpy"]
+keywords = [
+    "webgl",
+    "threejs",
+    "point-cloud",
+    "wireframe",
+    "visualization",
+    "numpy",
+    "solid-fill",
+    "simulation",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

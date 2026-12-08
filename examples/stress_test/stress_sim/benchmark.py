@@ -88,7 +88,7 @@ def measure_scene(
 def benchmark_matrix(
     *,
     resolutions: Iterable[float] = (0.5, 1.0, 2.0, 4.0),
-    qualities: Iterable[str] = ("medium", "high"),
+    qualities: Iterable[str] = ("high", "max"),
     frames: int = 1,
 ) -> list[BenchmarkRow]:
     """Generate a matrix of quality/resolution rows without building a model."""
@@ -165,14 +165,14 @@ def check_budget(
 
 
 def quality_ratio(rows: list[BenchmarkRow], resolution: float = 4.0) -> float:
-    """Return high/medium point ratio at a given resolution."""
+    """Return the ``max``/``high`` point ratio at a given resolution."""
 
     by_quality = {
         row.quality: row.points for row in rows if abs(row.resolution - resolution) < 1e-9
     }
-    if "medium" not in by_quality or "high" not in by_quality:
+    if "max" not in by_quality or "high" not in by_quality:
         return float("nan")
-    return by_quality["high"] / max(1, by_quality["medium"])
+    return by_quality["max"] / max(1, by_quality["high"])
 
 
 

@@ -205,7 +205,7 @@ def densify_graph(
     endpoint (useful for interpolating point colors).
     """
 
-    from .subdivision import subdivide_edges
+    from .subdivision import subdivide_edge_sources, subdivide_edges
 
     if not np.isfinite(factor) or factor <= 0:
         raise ValueError("factor must be positive and finite")
@@ -215,13 +215,7 @@ def densify_graph(
         return pts, ed, np.arange(len(pts), dtype=np.int64)
     levels = max(0, int(round(np.log2(float(factor)))))
     new_points, new_edges = subdivide_edges(pts, ed, levels)
-    # subdivide_edges keeps original points first, then adds edge midpoints.
-    source = np.empty(len(new_points), dtype=np.int64)
-    source[: len(pts)] = np.arange(len(pts), dtype=np.int64)
-    cursor = len(pts)
-    segments = 2**levels
-    for a, _b in ed:
-        added = segments - 1
-        source[cursor : cursor + added] = int(a)
-        cursor += added
+    # subdivide_edges keeps original points first, then adds edge midpoints;
+    # the vectorized helper reports the source endpoint of each added vertex.
+    source = subdivide_edge_sources(pts, ed, levels)
     return new_points, new_edges, source

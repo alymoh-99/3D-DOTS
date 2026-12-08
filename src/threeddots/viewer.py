@@ -50,6 +50,14 @@ class ViewerConfig:
     surface_max_points: int = 180_000
     surface_max_edges: int = 360_000
     surface_seam_blend: bool = True
+    # ``max`` profile only: area tessellation of inferred cells.  Each detected
+    # triangle/quad becomes a dense sub-grid whose resolution follows the
+    # requested density multiplier, so surfaces read as a continuous solid.
+    solid_fill: bool = True
+    solid_fill_max_k: int = 6
+    solid_fill_smoothing_passes: int = 2
+    max_surface_max_points: int = 600_000
+    max_surface_max_edges: int = 1_200_000
 
 
 def _as_model(model_or_points: Any, **array_kwargs: Any) -> ConnectedModel:
@@ -116,6 +124,13 @@ def render_html(
     payload, trim_warnings = _fit_payload(payload, cfg.max_payload_bytes)
     payload["warnings"] = list(payload.get("warnings", [])) + trim_warnings
     payload["dynamic"] = bool(dynamic and model.model_fn is not None)
+    surface_points = int(cfg.surface_max_points)
+    surface_edges = int(cfg.surface_max_edges)
+    if model.quality == "max":
+        # The dense profile deliberately buys a larger -- but still bounded --
+        # browser budget so 4x solid fill finishes instead of bailing out.
+        surface_points = max(surface_points, int(cfg.max_surface_max_points))
+        surface_edges = max(surface_edges, int(cfg.max_surface_max_edges))
     payload["ui"] = {
         "pointSize": float(cfg.point_size),
         "pointColor": cfg.point_color,
@@ -131,9 +146,12 @@ def render_html(
         "warnEdges": int(cfg.warn_edges),
         "surfaceFill": bool(cfg.surface_fill),
         "surfaceSmoothing": bool(cfg.surface_smoothing),
-        "surfaceMaxPoints": int(cfg.surface_max_points),
-        "surfaceMaxEdges": int(cfg.surface_max_edges),
+        "surfaceMaxPoints": surface_points,
+        "surfaceMaxEdges": surface_edges,
         "surfaceSeamBlend": bool(cfg.surface_seam_blend),
+        "solidFill": bool(cfg.solid_fill),
+        "solidFillMaxK": int(cfg.solid_fill_max_k),
+        "solidFillSmoothingPasses": int(cfg.solid_fill_smoothing_passes),
     }
 
     page_title = title or cfg.title or model.name
@@ -297,7 +315,7 @@ def serve_html(
     """Serve a viewer from a background thread and return a server handle.
 
     ``port=0`` asks the OS for a free port.  For callback models ``dynamic``
-    defaults to ``True``: the page can call ``/api/frame?density=…&t=…`` to
+    defaults to ``True``: the page can call ``/api/frame?density=â€¦&t=â€¦`` to
     re-run the Python callback.  Use as a context manager or call
     :meth:`ViewerServer.shutdown`.
     """
@@ -515,7 +533,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--quality",
-        choices=("medium", "high"),
+        choices=("high", "max"),
         default=None,
         help="geometry detail profile",
     )
@@ -537,7 +555,7 @@ def main(argv: list[str] | None = None) -> int:
         open_browser=not args.no_open,
         config=ViewerConfig(
             low_spec=args.low_spec,
-            title="3D DOTS · orbital wave",
+            title="3D DOTS Â· orbital wave",
         ),
     )
     print(f"Viewer running at {viewer.url}")
@@ -651,7 +669,7 @@ _HTML_TEMPLATE = r"""<!doctype html>
   <div class="stats">
     <div class="stat"><b id="pointStat">0</b><span>points</span></div>
     <div class="stat"><b id="edgeStat">0</b><span>edges</span></div>
-    <div class="stat"><b id="fpsStat">—</b><span>fps</span></div>
+    <div class="stat"><b id="fpsStat">â€”</b><span>fps</span></div>
   </div>
 
   <div class="section-title">Resolution</div>
@@ -672,8 +690,8 @@ _HTML_TEMPLATE = r"""<!doctype html>
   <div class="buttons">
     <button id="playButton" class="primary" type="button">Pause</button>
     <button id="resetButton" type="button">Reset view</button>
-    <button id="stepBack" type="button" title="Previous frame">◀</button>
-    <button id="stepForward" type="button" title="Next frame">▶</button>
+    <button id="stepBack" type="button" title="Previous frame">â—€</button>
+    <button id="stepForward" type="button" title="Next frame">â–¶</button>
   </div>
   <div class="row" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
     <label class="toggle"><input id="showVertices" type="checkbox" checked> Vertices</label>
@@ -687,7 +705,7 @@ _HTML_TEMPLATE = r"""<!doctype html>
 </section>
 
 <aside id="badges" class="panel" aria-label="Performance notices"></aside>
-<footer id="footer" class="panel"><b>Drag</b> orbit · <b>Scroll</b> zoom · <b>Right-drag</b> pan · <b>Space</b> play/pause · <b>R</b> reset</footer>
+<footer id="footer" class="panel"><b>Drag</b> orbit Â· <b>Scroll</b> zoom Â· <b>Right-drag</b> pan Â· <b>Space</b> play/pause Â· <b>R</b> reset</footer>
 
 <div id="empty" hidden><div><h2>No geometry</h2><p>The model contained no points. Check the callback or input arrays.</p></div></div>
 <div id="fallback" hidden><div><h2>Viewer failed to start</h2><p>Three.js could not be loaded from the CDN, or WebGL is unavailable. Check the network connection and browser WebGL support.</p></div></div>
@@ -735,7 +753,18 @@ let density = Number(DATA.defaultDensity) || baseDensity;
 if (!densityOptions.some((value) => Math.abs(value - density) < 1e-9)) density = baseDensity;
 const fps = Number(DATA.fps) || 30;
 const tStart = Number(DATA.tStart) || 0;
-const quality = DATA.quality === 'high' ? 'high' : 'medium';
+const quality = DATA.quality === 'max' ? 'max' : 'high';
+const isMaxProfile = quality === 'max';
+/* Budget ceilings for the browser-side density transforms. `max` carries a
+   larger (but still finite) allowance so 4x solid fill completes. */
+const capPoints = Math.max(4096, Number(UI.surfaceMaxPoints) || 180000);
+const capEdges = Math.max(4096, Number(UI.surfaceMaxEdges) || 360000);
+const solidFillMaxK = clamp(Number(UI.solidFillMaxK) || 6, 2, 10);
+const solidSmoothingPasses = clamp(
+  Number(UI.solidFillSmoothingPasses) || 2,
+  0,
+  4
+);
 const partCount = Math.max(1, Number(DATA.partCount) || 1);
 const liveEnabled = Boolean(DATA.dynamic) && window.location.protocol !== 'file:';
 
@@ -972,12 +1001,12 @@ function subdivideFrame(frame, factor) {
   const edgeCount = frame.edgeCount;
   if (factor <= 1 || edgeCount === 0 || pointCount === 0) return frame;
   let levels = Math.max(1, Math.round(Math.log2(factor)));
-  // High profile uses one extra 4x subdivision level for near-solid detail,
-  // unless the base edge budget is already large enough to threaten memory.
-  if (quality === 'high' && factor >= 4 && edgeCount <= 80_000) levels += 1;
+  // `high` spends one extra 4x subdivision level while the base edge budget
+  // still leaves room. `max` does not: its density comes from area fill, and
+  // stacking another power-of-two level on top would spend the vertex budget
+  // without making the surface any more solid.
+  if (!isMaxProfile && factor >= 4 && edgeCount <= 80_000) levels += 1;
   const requestedLevels = levels;
-  const capPoints = Number(UI.surfaceMaxPoints) || 180000;
-  const capEdges = Number(UI.surfaceMaxEdges) || 360000;
   // Hard safety cap: never explode a low-spec browser with a huge 4x mesh.
   while (
     levels > 0 &&
@@ -1170,19 +1199,45 @@ function addFaceCentroids(frame, faces, maxPoints, maxEdges) {
   };
 }
 
+/* Compact adjacency in flat typed arrays (CSR).  Array-of-arrays adjacency is
+   comfortable for a few thousand vertices but allocates one JavaScript array
+   per vertex, which turns a 300k-vertex `max` frame into hundreds of
+   milliseconds of GC churn. */
+function buildCSR(pointCount, edges) {
+  const degree = new Int32Array(pointCount);
+  for (let e = 0; e < edges.length; e += 2) {
+    degree[edges[e]] += 1;
+    degree[edges[e + 1]] += 1;
+  }
+  const offset = new Int32Array(pointCount + 1);
+  for (let i = 0; i < pointCount; i += 1) offset[i + 1] = offset[i] + degree[i];
+  const cursor = offset.slice(0, pointCount);
+  const neighbours = new Int32Array(offset[pointCount]);
+  for (let e = 0; e < edges.length; e += 2) {
+    const a = edges[e];
+    const b = edges[e + 1];
+    neighbours[cursor[a]] = b;
+    cursor[a] += 1;
+    neighbours[cursor[b]] = a;
+    cursor[b] += 1;
+  }
+  return { offset, neighbours };
+}
+
 /* Smooth only newly created vertices strongly and anchor vertices very
    lightly. This removes stair-steps and jagged subdivision artifacts without
    collapsing the original simulation silhouette. */
 function smoothPoints(points, edges, originalCount, iterations) {
   const pointCount = points.length / 3;
-  if (pointCount < 2) return points;
-  const adjacency = buildAdjacency(pointCount, edges);
+  if (pointCount < 2 || iterations <= 0) return points;
+  const { offset, neighbours } = buildCSR(pointCount, edges);
   let current = points;
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     const next = new Float32Array(current.length);
     for (let i = 0; i < pointCount; i += 1) {
-      const neighbours = adjacency[i];
-      if (!neighbours.length) {
+      const start = offset[i];
+      const end = offset[i + 1];
+      if (end <= start) {
         next[i * 3] = current[i * 3];
         next[i * 3 + 1] = current[i * 3 + 1];
         next[i * 3 + 2] = current[i * 3 + 2];
@@ -1191,12 +1246,13 @@ function smoothPoints(points, edges, originalCount, iterations) {
       let x = 0;
       let y = 0;
       let z = 0;
-      for (const neighbour of neighbours) {
-        x += current[neighbour * 3];
-        y += current[neighbour * 3 + 1];
-        z += current[neighbour * 3 + 2];
+      for (let n = start; n < end; n += 1) {
+        const j = neighbours[n];
+        x += current[j * 3];
+        y += current[j * 3 + 1];
+        z += current[j * 3 + 2];
       }
-      const inverse = 1 / neighbours.length;
+      const inverse = 1 / (end - start);
       const factor = i < originalCount ? 0.06 : 0.34;
       next[i * 3] = current[i * 3] * (1 - factor) + x * inverse * factor;
       next[i * 3 + 1] = current[i * 3 + 1] * (1 - factor) + y * inverse * factor;
@@ -1208,25 +1264,45 @@ function smoothPoints(points, edges, originalCount, iterations) {
 }
 
 /* Stitch nearby boundary vertices belonging to different parts. Part ids stay
-   intact; the extra seam edges make the form read as one continuous body. */
+   intact; the extra seam edges make the form read as one continuous body.
+   Spatial cells use packed integer keys and only vertices that already touch a
+   foreign part are candidates, so the pass stays affordable on dense `max`
+   frames where an array-of-strings hash would dominate the frame budget. */
+const STITCH_BIAS = 65536;
+const STITCH_BASE = 131072;
+function stitchCellKey(x, y, z) {
+  return ((x + STITCH_BIAS) * STITCH_BASE + (y + STITCH_BIAS)) * STITCH_BASE +
+    (z + STITCH_BIAS);
+}
+
+function crossPartBoundary(pointCount, edges, parts) {
+  const boundary = new Uint8Array(pointCount);
+  for (let e = 0; e < edges.length; e += 2) {
+    const a = edges[e];
+    const b = edges[e + 1];
+    if (parts[a] === parts[b]) continue;
+    boundary[a] = 1;
+    boundary[b] = 1;
+  }
+  return boundary;
+}
+
 function stitchPartSeams(frame, sceneRadius, maxPoints, maxEdges) {
   if (partCount < 2 || !frame.parts) return frame;
   if (frame.pointCount > maxPoints || frame.edgeCount >= maxEdges) return frame;
-  const threshold = Math.max(sceneRadius * 0.030, 1e-6);
+  const threshold = Math.max(sceneRadius * 0.03, 1e-6);
   const cellSize = Math.max(threshold, 1e-6);
+  const thresholdSq = threshold * threshold;
   const buckets = new Map();
-  const bucketKey = (x, y, z) => `${x},${y},${z}`;
   for (let i = 0; i < frame.pointCount; i += 1) {
-    const x = Math.floor(frame.points[i * 3] / cellSize);
-    const y = Math.floor(frame.points[i * 3 + 1] / cellSize);
-    const z = Math.floor(frame.points[i * 3 + 2] / cellSize);
-    const key = bucketKey(x, y, z);
-    let bucket = buckets.get(key);
-    if (!bucket) {
-      bucket = [];
-      buckets.set(key, bucket);
-    }
-    bucket.push(i);
+    const key = stitchCellKey(
+      Math.floor(frame.points[i * 3] / cellSize),
+      Math.floor(frame.points[i * 3 + 1] / cellSize),
+      Math.floor(frame.points[i * 3 + 2] / cellSize)
+    );
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(i);
+    else buckets.set(key, [i]);
   }
   const edgeKeys = new Set();
   for (let e = 0; e < frame.edgeCount; e += 1) {
@@ -1234,9 +1310,10 @@ function stitchPartSeams(frame, sceneRadius, maxPoints, maxEdges) {
     const b = frame.edges[e * 2 + 1];
     edgeKeys.add(a < b ? a * frame.pointCount + b : b * frame.pointCount + a);
   }
+  const boundary = crossPartBoundary(frame.pointCount, frame.edges, frame.parts);
   const extraEdges = [];
-  const thresholdSq = threshold * threshold;
   for (let i = 0; i < frame.pointCount; i += 1) {
+    if (!boundary[i]) continue;
     if (frame.edgeCount * 2 + extraEdges.length >= maxEdges * 2) break;
     const px = frame.points[i * 3];
     const py = frame.points[i * 3 + 1];
@@ -1249,9 +1326,10 @@ function stitchPartSeams(frame, sceneRadius, maxPoints, maxEdges) {
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
         for (let dz = -1; dz <= 1; dz += 1) {
-          const bucket = buckets.get(bucketKey(cx + dx, cy + dy, cz + dz));
+          const bucket = buckets.get(stitchCellKey(cx + dx, cy + dy, cz + dz));
           if (!bucket) continue;
-          for (const j of bucket) {
+          for (let k = 0; k < bucket.length; k += 1) {
+            const j = bucket[k];
             if (frame.parts[j] === frame.parts[i]) continue;
             const ddx = px - frame.points[j * 3];
             const ddy = py - frame.points[j * 3 + 1];
@@ -1295,12 +1373,286 @@ function buildCrossNeighbours(pointCount, edges, parts) {
 }
 
 function needsSurfacePass(value) {
-  return quality === 'high' && value >= 4 && (UI.surfaceFill || UI.surfaceSmoothing);
+  if (!(UI.surfaceFill || UI.surfaceSmoothing || UI.solidFill)) return false;
+  // `max` solidifies from 2x upwards; `high` keeps its lighter 4x-only pass.
+  if (isMaxProfile) return value >= 2 - 1e-9;
+  return value >= 4 - 1e-9;
+}
+
+/* ------------------------------------------------------------------ *
+ * `max` profile: area-based solid surface fill
+ *
+ * The `high` pass inserts one centroid per inferred cell, which densifies the
+ * *edges* but still leaves each cell interior empty.  `max` instead tessellates
+ * every inferred triangle/quad into a k x k sub-grid whose spacing matches the
+ * subdivided wireframe.  Each sub-cell is bounded on all sides and carries a
+ * diagonal, so the surface reads as a continuous solid from any camera angle
+ * and no view ray slips between lines.
+ * ------------------------------------------------------------------ */
+
+function medianEdgeLength(frame, samples = 4000) {
+  const edgeCount = frame.edgeCount;
+  if (!edgeCount) return 0;
+  const step = Math.max(1, Math.floor(edgeCount / samples));
+  const lengths = [];
+  for (let e = 0; e < edgeCount; e += step) {
+    const a = frame.edges[e * 2] * 3;
+    const b = frame.edges[e * 2 + 1] * 3;
+    const dx = frame.points[a] - frame.points[b];
+    const dy = frame.points[a + 1] - frame.points[b + 1];
+    const dz = frame.points[a + 2] - frame.points[b + 2];
+    lengths.push(Math.sqrt(dx * dx + dy * dy + dz * dz));
+  }
+  if (!lengths.length) return 0;
+  lengths.sort((x, y) => x - y);
+  return lengths[Math.floor(lengths.length / 2)] || 0;
+}
+
+function faceEdgeLength(frame, face) {
+  let longest = 0;
+  for (let i = 0; i < face.length; i += 1) {
+    const a = face[i] * 3;
+    const b = face[(i + 1) % face.length] * 3;
+    const dx = frame.points[a] - frame.points[b];
+    const dy = frame.points[a + 1] - frame.points[b + 1];
+    const dz = frame.points[a + 2] - frame.points[b + 2];
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (length > longest) longest = length;
+  }
+  return longest;
+}
+
+function emitQuadPatch(frame, face, k, sink) {
+  const p = frame.points;
+  const o0 = face[0] * 3;
+  const o1 = face[1] * 3;
+  const o2 = face[2] * 3;
+  const o3 = face[3] * 3;
+  const stride = k + 1;
+  const ids = new Int32Array(stride * stride);
+  const pointsStart = sink.points.length / 3;
+  let added = 0;
+  for (let j = 0; j <= k; j += 1) {
+    const v = j / k;
+    for (let i = 0; i <= k; i += 1) {
+      const slot = i + j * stride;
+      if (i === 0 && j === 0) { ids[slot] = face[0]; continue; }
+      if (i === k && j === 0) { ids[slot] = face[1]; continue; }
+      if (i === k && j === k) { ids[slot] = face[2]; continue; }
+      if (i === 0 && j === k) { ids[slot] = face[3]; continue; }
+      const u = i / k;
+      const w0 = (1 - u) * (1 - v);
+      const w1 = u * (1 - v);
+      const w2 = u * v;
+      const w3 = (1 - u) * v;
+      sink.points.push(
+        p[o0] * w0 + p[o1] * w1 + p[o2] * w2 + p[o3] * w3,
+        p[o0 + 1] * w0 + p[o1 + 1] * w1 + p[o2 + 1] * w2 + p[o3 + 1] * w3,
+        p[o0 + 2] * w0 + p[o1 + 2] * w1 + p[o2 + 2] * w2 + p[o3 + 2] * w3
+      );
+      ids[slot] = pointsStart + added;
+      added += 1;
+      if (sink.parts) sink.parts.push(sink.dominant);
+    }
+  }
+  const e = sink.edges;
+  for (let j = 0; j <= k; j += 1) {
+    for (let i = 0; i < k; i += 1) {
+      e.push(ids[i + j * stride], ids[i + 1 + j * stride]);
+    }
+  }
+  for (let i = 0; i <= k; i += 1) {
+    for (let j = 0; j < k; j += 1) {
+      e.push(ids[i + j * stride], ids[i + (j + 1) * stride]);
+    }
+  }
+  // One diagonal per sub-cell triangulates the patch so no quad-sized hole can
+  // appear when the camera looks straight down a cell.
+  for (let j = 0; j < k; j += 1) {
+    for (let i = 0; i < k; i += 1) {
+      e.push(ids[i + j * stride], ids[i + 1 + (j + 1) * stride]);
+    }
+  }
+}
+
+function emitTriPatch(frame, face, k, sink) {
+  const p = frame.points;
+  const oa = face[0] * 3;
+  const ob = face[1] * 3;
+  const oc = face[2] * 3;
+  const stride = k + 1;
+  const ids = new Int32Array(stride * stride).fill(-1);
+  const pointsStart = sink.points.length / 3;
+  let added = 0;
+  for (let j = 0; j <= k; j += 1) {
+    for (let i = 0; i <= k - j; i += 1) {
+      const slot = i + j * stride;
+      if (i === k && j === 0) { ids[slot] = face[0]; continue; }
+      if (i === 0 && j === k) { ids[slot] = face[1]; continue; }
+      if (i === 0 && j === 0) { ids[slot] = face[2]; continue; }
+      const wa = i / k;
+      const wb = j / k;
+      const wc = 1 - wa - wb;
+      sink.points.push(
+        p[oa] * wa + p[ob] * wb + p[oc] * wc,
+        p[oa + 1] * wa + p[ob + 1] * wb + p[oc + 1] * wc,
+        p[oa + 2] * wa + p[ob + 2] * wb + p[oc + 2] * wc
+      );
+      ids[slot] = pointsStart + added;
+      added += 1;
+      if (sink.parts) sink.parts.push(sink.dominant);
+    }
+  }
+  const e = sink.edges;
+  for (let j = 0; j <= k; j += 1) {
+    for (let i = 0; i + j < k; i += 1) {
+      e.push(ids[i + j * stride], ids[i + 1 + j * stride]);
+    }
+  }
+  for (let j = 0; j + 0 < k; j += 1) {
+    for (let i = 0; i + j < k; i += 1) {
+      e.push(ids[i + j * stride], ids[i + (j + 1) * stride]);
+    }
+  }
+}
+
+function fillSurfacePatches(frame, faces, spacing, maxPoints, maxEdges) {
+  if (!faces.length || !(spacing > 0) || frame.pointCount === 0) {
+    return { frame, patches: 0, capped: false };
+  }
+  const sink = {
+    points: [],
+    edges: [],
+    parts: frame.parts ? [] : null,
+    dominant: 0
+  };
+  let patches = 0;
+  let capped = false;
+  for (let f = 0; f < faces.length; f += 1) {
+    const face = faces[f];
+    if (face.length !== 3 && face.length !== 4) continue;
+    const edgeLength = faceEdgeLength(frame, face);
+    if (!(edgeLength > 0)) continue;
+    const k = clamp(Math.round(edgeLength / spacing), 2, solidFillMaxK);
+    const gridNodes = face.length === 4
+      ? (k + 1) * (k + 1)
+      : ((k + 1) * (k + 2)) / 2;
+    const newPoints = gridNodes - face.length;
+    const newEdges = face.length === 4
+      ? 2 * k * (k + 1) + k * k
+      : (3 * k * (k + 1)) / 2;
+    if (frame.pointCount + sink.points.length / 3 + newPoints > maxPoints) {
+      capped = true;
+      break;
+    }
+    if (frame.edgeCount + sink.edges.length / 2 + newEdges > maxEdges) {
+      capped = true;
+      break;
+    }
+    sink.dominant = frame.parts ? frame.parts[face[0]] : 0;
+    if (face.length === 4) emitQuadPatch(frame, face, k, sink);
+    else emitTriPatch(frame, face, k, sink);
+    patches += 1;
+  }
+  if (!patches) return { frame, patches: 0, capped };
+  const extraPointCount = sink.points.length / 3;
+  const pointCount = frame.pointCount + extraPointCount;
+  const points = new Float32Array(pointCount * 3);
+  points.set(frame.points);
+  points.set(sink.points, frame.pointCount * 3);
+  const edgeCount = frame.edgeCount + sink.edges.length / 2;
+  const edges = new Uint32Array(edgeCount * 2);
+  edges.set(frame.edges);
+  edges.set(sink.edges, frame.edgeCount * 2);
+  let parts = null;
+  if (frame.parts) {
+    parts = new Uint16Array(pointCount);
+    parts.set(frame.parts);
+    parts.set(sink.parts, frame.pointCount);
+  }
+  return {
+    frame: { ...frame, pointCount, edgeCount, points, edges, parts },
+    patches,
+    capped
+  };
+}
+
+/* Full `max` pipeline for one frame at `ratio` times the base density. */
+function solidifyFrame(base, ratio) {
+  // Face inference is a neighbourhood walk; it is affordable on a sparse base
+  // frame but not on an already-dense live-Python frame. Above the threshold
+  // the pass is skipped and the badge reports it, which keeps the UI honest
+  // and prevents a multi-second stall after a live scrub.
+  const inferenceLimit = 60000;
+  const canInfer = UI.surfaceFill && base.pointCount <= inferenceLimit;
+  const faces = canInfer
+    ? findSurfaceFaces(
+        base.pointCount,
+        base.edges,
+        Math.min(150000, Math.max(20000, base.edgeCount * 8))
+      ).faces
+    : [];
+  let result = subdivideFrame(base, ratio);
+  const originalCount = base.pointCount;
+  const baseSpacing = medianEdgeLength(base);
+  let patches = 0;
+  let fillCapped = UI.surfaceFill && !canInfer;
+  if (faces.length && baseSpacing > 0) {
+    // Target spacing matches the subdivided wireframe: base edge length
+    // divided by the density ratio. Patches therefore blend into the existing
+    // line density instead of overshooting the vertex budget.
+    const spacing = Math.max(baseSpacing / Math.max(ratio, 1), 1e-9);
+    const filled = fillSurfacePatches(result, faces, spacing, capPoints, capEdges);
+    result = filled.frame;
+    patches = filled.patches;
+    fillCapped = filled.capped;
+  }
+  if (UI.surfaceSmoothing && result.pointCount > originalCount) {
+    // Smoothing is O(points x degree) per pass. Above ~220k vertices one pass
+    // already removes the subdivision stair-steps, so skip the second to keep
+    // the density switch interactive instead of spending the frame budget on
+    // an imperceptible extra relaxation.
+    const passes = result.pointCount > 220000 ? 1 : solidSmoothingPasses;
+    result.points = smoothPoints(
+      result.points,
+      result.edges,
+      originalCount,
+      passes
+    );
+  }
+  let stitchSkipped = false;
+  if (result.pointCount <= 300000) {
+    result = stitchPartSeams(
+      result,
+      Number(DATA.bounds.radius) || 1,
+      capPoints,
+      capEdges
+    );
+  } else {
+    // The seam search is a spatial hash over every vertex; past this size it
+    // costs more than the visual gain. Report it rather than stalling.
+    stitchSkipped = true;
+  }
+  result.surfacePatches = patches;
+  result.surfaceFillCapped = fillCapped;
+  result.stitchSkipped = stitchSkipped;
+  result.originalCount = originalCount;
+  if (stitchSkipped) {
+    // Without stitched seams there are no cross-part neighbours to blend, and
+    // building the per-vertex neighbour table at this size would cost more
+    // than the tint is worth.
+    result.crossNeighbors = null;
+    result.seamVertices = 0;
+  } else {
+    result = computeSeams(result);
+  }
+  result.surfaceApplied = patches > 0;
+  return result;
 }
 
 function applySurfacePass(frame, value = density) {
-  const maxPoints = Number(UI.surfaceMaxPoints) || 180000;
-  const maxEdges = Number(UI.surfaceMaxEdges) || 360000;
+  const maxPoints = capPoints;
+  const maxEdges = capEdges;
   if (!needsSurfacePass(value) || frame.pointCount === 0) return frame;
   if (frame.pointCount > maxPoints || frame.edgeCount > maxEdges) {
     return { ...frame, surfaceSkipped: true };
@@ -1341,15 +1693,7 @@ function applySurfacePass(frame, value = density) {
   return result;
 }
 
-function finalizeSurface(frame) {
-  if (UI.surfaceSmoothing) {
-    frame.points = smoothPoints(
-      frame.points,
-      frame.edges,
-      Number.isFinite(frame.originalCount) ? frame.originalCount : frame.pointCount,
-      1
-    );
-  }
+function computeSeams(frame) {
   frame.crossNeighbors = buildCrossNeighbours(
     frame.pointCount,
     frame.edges,
@@ -1362,6 +1706,18 @@ function finalizeSurface(frame) {
       )
     : 0;
   return frame;
+}
+
+function finalizeSurface(frame) {
+  if (UI.surfaceSmoothing) {
+    frame.points = smoothPoints(
+      frame.points,
+      frame.edges,
+      Number.isFinite(frame.originalCount) ? frame.originalCount : frame.pointCount,
+      1
+    );
+  }
+  return computeSeams(frame);
 }
 
 const frameCache = new Map();
@@ -1411,7 +1767,11 @@ function frameFor(value, index) {
   const base = baseFrame(index);
   const ratio = value / baseDensity;
   let transformed;
-  if (ratio > 1 && needsSurfacePass(value)) {
+  if (ratio > 1 && isMaxProfile && needsSurfacePass(value)) {
+    // `max` (2x/4x): detect cells once on the sparse base frame, subdivide the
+    // wireframe, then tessellate the cells to the same final spacing.
+    transformed = solidifyFrame(base, ratio);
+  } else if (ratio > 1 && needsSurfacePass(value)) {
     // Fill the low-resolution quad/triangle cells first, then subdivide. Doing
     // the face pass before subdivision gives the high-density mesh genuine
     // surface interiors instead of merely longer edge chains.
@@ -1511,6 +1871,9 @@ function recolorCurrent() {
 let currentSurfaceApplied = false;
 let currentSurfaceSkipped = false;
 let currentDensityCapped = false;
+let currentSurfacePatches = 0;
+let currentFillCapped = false;
+let currentStitchSkipped = false;
 
 function updateStats() {
   $('pointStat').textContent = currentPointCount.toLocaleString();
@@ -1520,7 +1883,13 @@ function updateStats() {
   const badges = [];
   badges.push(`${quality} quality`);
   if (liveEnabled) badges.push('live Python');
-  if (currentSurfaceApplied) badges.push('4x surface smoothing');
+  if (currentSurfacePatches) {
+    badges.push(`solid fill Â· ${currentSurfacePatches.toLocaleString()} cells`);
+  } else if (currentSurfaceApplied) {
+    badges.push('surface fill + smoothing');
+  }
+  if (currentFillCapped) badges.push('solid fill capped');
+  if (currentStitchSkipped) badges.push('seam stitching skipped');
   if (currentSurfaceSkipped) badges.push('surface pass capped');
   if (currentDensityCapped) badges.push('resolution capped for safety');
   if (currentPointCount > UI.warnPoints || currentEdgeCount > UI.warnEdges) {
@@ -1532,7 +1901,7 @@ function updateStats() {
   root.innerHTML = '';
   for (const text of badges) {
     const div = document.createElement('div');
-    div.className = 'badge' + (/high budget|sampled/.test(text) ? ' warn' : '');
+    div.className = 'badge' + (/high budget|sampled|capped/.test(text) ? ' warn' : '');
     div.textContent = text;
     root.appendChild(div);
   }
@@ -1551,6 +1920,9 @@ function showFrame(index, force, requestLive) {
   currentSurfaceApplied = Boolean(frame.surfaceApplied);
   currentSurfaceSkipped = Boolean(frame.surfaceSkipped);
   currentDensityCapped = Boolean(frame.densityCapped);
+  currentSurfacePatches = Number(frame.surfacePatches) || 0;
+  currentFillCapped = Boolean(frame.surfaceFillCapped);
+  currentStitchSkipped = Boolean(frame.stitchSkipped);
   if (force || currentPointCount < 0) rebuildGeometry(frame);
   else updateGeometry(frame);
   updateStats();
@@ -1667,7 +2039,11 @@ async function refreshFromPython() {
     const result = await response.json();
     if (!result.frame) return;
     let decoded = decodeFrame(result.frame);
-    if (needsSurfacePass(wantedDensity)) {
+    if (isMaxProfile && (UI.surfaceFill || UI.surfaceSmoothing)) {
+      // Python already returned exact geometry at this density, so the browser
+      // only runs the solid fill/smoothing pass on top -- no subdivision.
+      decoded = solidifyFrame({ ...decoded, originalCount: decoded.pointCount }, 1);
+    } else if (needsSurfacePass(wantedDensity)) {
       decoded = applySurfacePass(
         { ...decoded, originalCount: decoded.pointCount },
         wantedDensity
@@ -1676,10 +2052,13 @@ async function refreshFromPython() {
     cacheFrame(`${wantedDensity}|${wantedFrame}`, decoded);
     if (token !== liveRequest) return;
     if (Math.abs(density - wantedDensity) > 1e-9 || frameIndex !== wantedFrame) return;
-    DATA.warnings = [`live Python · ${formatDensity(wantedDensity)}`];
+    DATA.warnings = [`live Python Â· ${formatDensity(wantedDensity)}`];
     currentSurfaceApplied = Boolean(decoded.surfaceApplied);
     currentSurfaceSkipped = Boolean(decoded.surfaceSkipped);
     currentDensityCapped = Boolean(decoded.densityCapped);
+    currentSurfacePatches = Number(decoded.surfacePatches) || 0;
+    currentFillCapped = Boolean(decoded.surfaceFillCapped);
+    currentStitchSkipped = Boolean(decoded.stitchSkipped);
     if (decoded.pointCount !== currentPointCount || decoded.edgeCount !== currentEdgeCount) {
       currentFrame = decoded;
       rebuildGeometry(decoded);
@@ -1745,8 +2124,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-$('modeLabel').textContent = liveEnabled ? 'WebGL · live Python' : 'WebGL · export';
-$('qualityLabel').textContent = `${quality} mode`;
+$('modeLabel').textContent = liveEnabled ? 'WebGL Â· live Python' : 'WebGL Â· export';
+$('qualityLabel').textContent = `${quality} quality`;
 const initialFrame = frameFor(density, 0);
 if (!initialFrame || !initialFrame.pointCount) emptyOverlay.hidden = false;
 buildDensityButtons();
@@ -1762,6 +2141,8 @@ window.__C3D_READY = true;
 
 window.__C3D_VIEWER = {
   get renderer() { return renderer; },
+  get scene() { return scene; },
+  get camera() { return camera; },
   get points() { return pointsObject; },
   get lines() { return linesObject; },
   get geometry() { return sceneGeometry; },
@@ -1773,11 +2154,30 @@ window.__C3D_VIEWER = {
       applied: currentSurfaceApplied,
       skipped: currentSurfaceSkipped,
       faces: currentFrame ? currentFrame.surfaceFaces || 0 : 0,
+      patches: currentSurfacePatches,
+      fillCapped: currentFillCapped,
+      stitchSkipped: currentStitchSkipped,
       seams: currentFrame ? currentFrame.seamVertices || 0 : 0,
       densityCapped: currentDensityCapped
     };
   },
   get partColors() { return partColors.slice(); },
+  /* Programmatic controls used by the headless screenshot / FPS probe. */
+  setDensity(value) {
+    const next = Number(value);
+    if (!Number.isFinite(next) || next <= 0) return false;
+    if (!densityOptions.some((option) => Math.abs(option - next) < 1e-9)) return false;
+    selectDensity(next);
+    return true;
+  },
+  setFrame(index) {
+    setPlaying(false);
+    playhead = clamp(Math.round(index), 0, frameCount - 1);
+    showFrame(playhead, false, false);
+    return frameIndex;
+  },
+  setPlaying(next) { setPlaying(Boolean(next)); },
+  get fps() { return fpsSmoothed; },
   setPartColor(index, value) {
     const input = $('partList').querySelectorAll('input[type=color]')[index];
     if (input) { input.value = value; setPartColor(index, value, input); }

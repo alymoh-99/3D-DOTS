@@ -1,7 +1,7 @@
 """Configuration and quality/resolution detail helpers.
 
 Every subsystem asks :class:`Detail` for a count (rings, blades, rivets, ...).
-That keeps the density policy in one place and makes ``medium``/``high`` a
+That keeps the density policy in one place and makes ``high``/``max`` a
 single multiplier rather than a pile of conditionals spread through geometry.
 """
 
@@ -13,7 +13,12 @@ from typing import Mapping
 DEFAULT_FRAMES = 90
 DEFAULT_FPS = 30.0
 
-QUALITY_SCALES: Mapping[str, float] = {"medium": 0.84, "high": 1.0}
+# ``high`` is the full-resolution everyday profile.  ``max`` asks every
+# subsystem for 35% more segments so the viewer's solid-fill pass has real
+# geometry to tessellate into a dense, gap-free form.
+QUALITY_SCALES: Mapping[str, float] = {"high": 1.0, "max": 1.35}
+QUALITY_CHOICES: tuple[str, ...] = ("high", "max")
+DEFAULT_QUALITY = "high"
 
 # Scene units are metres.  The station is deliberately around 25 m across so
 # depth-camera fitting and line-width decisions stay in a predictable range.
@@ -24,11 +29,18 @@ HABITAT_TUBE_RADIUS = 0.58
 
 
 def resolve_quality(quality: str | None) -> str:
-    """Normalize a quality name, defaulting to ``medium``."""
+    """Normalize a quality name, defaulting to ``high``."""
 
-    value = (quality or "medium").strip().lower()
+    value = (quality or DEFAULT_QUALITY).strip().lower()
     if value not in QUALITY_SCALES:
-        raise ValueError(f"quality must be one of {tuple(QUALITY_SCALES)}, got {quality!r}")
+        if value == "medium":
+            raise ValueError(
+                "quality 'medium' was replaced by 'high' and 'max'; use "
+                "'high' or 'max'"
+            )
+        raise ValueError(
+            f"quality must be one of {tuple(QUALITY_SCALES)}, got {quality!r}"
+        )
     return value
 
 
@@ -42,7 +54,7 @@ class Detail:
     """
 
     resolution: float
-    quality: str = "medium"
+    quality: str = "high"
 
     def __post_init__(self) -> None:
         if self.resolution <= 0:
@@ -77,7 +89,7 @@ class SceneConfig:
 
     frame_count: int = DEFAULT_FRAMES
     fps: float = DEFAULT_FPS
-    quality: str = "medium"
+    quality: str = "high"
     resolution: float = 1.0
     seed: int = 20261208
     animate: bool = True
@@ -157,11 +169,16 @@ class SceneStats:
 
 @dataclass(frozen=True, slots=True)
 class Budget:
-    """Safety limits used by the stress harness/benchmark."""
+    """Safety limits used by the stress harness/benchmark.
 
-    max_points: int = 180_000
-    max_edges: int = 360_000
-    max_build_ms: float = 5_000.0
+    The ceilings match what the viewer itself allows for the ``max`` profile
+    (600k points / 1.2M edges), so a benchmark row only reports an issue when
+    the *generator* has outgrown the renderer's own allowance.
+    """
+
+    max_points: int = 600_000
+    max_edges: int = 1_200_000
+    max_build_ms: float = 12_000.0
 
     def check(self, stats: SceneStats) -> list[str]:
         issues: list[str] = []

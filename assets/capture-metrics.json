@@ -1,0 +1,121 @@
+{
+  "frames": 18,
+  "station": {
+    "high": {
+      "ok": true,
+      "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "gpuRequested": true,
+      "density": 4,
+      "errors": [],
+      "readyMs": 716,
+      "gl": {
+        "vendor": "Google Inc. (NVIDIA)",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 960 (0x00001401) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "maxTexture": 16384
+      },
+      "densityResult": {
+        "ok": true,
+        "ms": 52
+      },
+      "transformMs": 52,
+      "counts": {
+        "points": 109678,
+        "edges": 131200
+      },
+      "surface": {
+        "applied": true,
+        "skipped": false,
+        "faces": 6157,
+        "patches": 0,
+        "fillCapped": false,
+        "stitchSkipped": false,
+        "seams": 0,
+        "densityCapped": true
+      },
+      "fps": 60.9,
+      "fpsSmooth": 58.27671989392954,
+      "memory": {
+        "usedJSHeapMB": 17,
+        "totalJSHeapMB": 26
+      },
+      "coverage": {
+        "width": 1264,
+        "height": 665,
+        "lit": 26426,
+        "bbox": [
+          495,
+          189,
+          800,
+          490
+        ],
+        "coveragePct": 28.6,
+        "rowMaxGapPx": 136,
+        "rowsWithGapsOver4": 98,
+        "rowsWithContent": 302
+      },
+      "screenshot": "C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_station_high.png",
+      "elementCount": 262400,
+      "html": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_high.html",
+      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_high.png"
+    },
+    "max": {
+      "ok": true,
+      "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "gpuRequested": true,
+      "density": 4,
+      "errors": [],
+      "readyMs": 876,
+      "gl": {
+        "vendor": "Google Inc. (NVIDIA)",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 960 (0x00001401) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "maxTexture": 16384
+      },
+      "densityResult": {
+        "ok": true,
+        "ms": 185
+      },
+      "transformMs": 185,
+      "counts": {
+        "points": 426231,
+        "edges": 1000844
+      },
+      "surface": {
+        "applied": true,
+        "skipped": false,
+        "faces": 0,
+        "patches": 11824,
+        "fillCapped": false,
+        "stitchSkipped": true,
+        "seams": 0,
+        "densityCapped": false
+      },
+      "fps": 59.4,
+      "fpsSmooth": 55.93738354248841,
+      "memory": {
+        "usedJSHeapMB": 78,
+        "totalJSHeapMB": 93
+      },
+      "coverage": {
+        "width": 1264,
+        "height": 665,
+        "lit": 34622,
+        "bbox": [
+          491,
+          206,
+          808,
+          469
+        ],
+        "coveragePct": 41.2,
+        "rowMaxGapPx": 76,
+        "rowsWithGapsOver4": 7,
+        "rowsWithContent": 264
+      },
+      "screenshot": "C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_station_max.png",
+      "elementCount": 2129158,
+      "html": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_max.html",
+      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_max.png"
+    }
+  }
+}

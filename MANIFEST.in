@@ -3,5 +3,22 @@ include LICENSE
 include pyproject.toml
 include setup.cfg
 include PUBLISHING.md
+
+# The wheel never contains examples/ (setuptools only packages src/threeddots).
+# Source distributions do, because the stress harness and the adapted upstream
+# simulations are part of how this project is developed and verified.
 recursive-include examples *.py
 recursive-include tests *.py
+recursive-include tools *.py *.mjs
+recursive-include assets *.png
+
+# MIT requires the upstream copyright + permission notices to travel with the
+# adapted sources, so the verbatim upstream licenses must be in the sdist.
+recursive-include examples/upstream/licenses *.txt
+
+# Generated viewer HTML, caches and benchmark output are never packaged.
+global-exclude *.py[cod]
+prune examples/stress_test/output
+prune examples/upstream/output
+prune examples/stress_test/.pytest_cache
+prune examples/upstream/.pytest_cache

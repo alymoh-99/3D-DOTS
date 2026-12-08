@@ -3,10 +3,14 @@
 ``3ddots watch sim.py`` runs a Python simulation and re-runs it on save.
 Both ``run`` and ``watch`` choose a quality profile before running:
 
-* ``medium`` keeps point/edge counts lighter for modest CPUs/GPUs.  At ``4x``
-  the generator covers roughly 70% of the surface, so minor gaps are possible.
-* ``high`` asks the simulation for denser geometry, reaching near-solid detail
-  at ``4x`` at a higher CPU/GPU and memory cost.
+* ``high`` samples generators at 100% and is the everyday profile.  At ``4x``
+  it fills inferred surface cells with centroids and smooths them, which is
+  dense enough for a clear silhouette at comfortable frame rates on modest
+  hardware.
+* ``max`` asks generators for 35% more geometry and turns ``2x``/``4x`` into a
+  dense, gap-free, near-solid form: every inferred triangle/quad cell is
+  tessellated into a sub-grid instead of a single centroid.  It costs roughly
+  3-4x the CPU time and 2-3x the VRAM of ``high``.
 """
 
 from __future__ import annotations
@@ -19,19 +23,20 @@ import webbrowser
 from pathlib import Path
 from typing import Sequence
 
+from .model import QUALITY_CHOICES
 from .viewer import default_output_path, main as demo_main
 
 QUALITY_ENV = "THREEDDOTS_QUALITY"
-QUALITY_CHOICES = ("medium", "high")
 
 HARDWARE_NOTICE = """\
 [3D DOTS] Quality depends on your CPU/GPU capability:
-  medium  lighter point/edge counts for modest CPUs/GPUs.
-          At 4x, roughly ~70% surface coverage; minor gaps are possible
-          while the 3D form remains clear.
-  high    dense points/edges plus 4x surface fill and smoothing;
-          near-solid, Blender-like detail without gaps, at higher
-          CPU/GPU memory cost.
+  high  everyday profile: full-resolution sampling, centroid surface fill
+        and smoothing at 4x. Comfortable on integrated graphics and older
+        discrete GPUs; ~150k edges at 4x on a mid-range desktop.
+  max   dense, gap-free, near-solid geometry: +35% generator sampling and
+        area-tessellated surface cells at 2x and 4x. Roughly 3-4x the CPU
+        time and 2-3x the VRAM of high; best on 4GB+ GPUs. Budgets still cap
+        points/edges so a heavy run degrades gracefully instead of freezing.
 """
 
 
@@ -41,12 +46,14 @@ def choose_quality(
     interactive: bool | None = None,
     note: bool = True,
 ) -> str:
-    """Choose ``medium`` or ``high``, prompting only on an interactive TTY."""
+    """Choose ``high`` or ``max``, prompting only on an interactive TTY."""
 
     if quality:
         value = quality.strip().lower()
         if value not in QUALITY_CHOICES:
-            raise ValueError("quality must be 'medium' or 'high'")
+            raise ValueError(
+                f"quality must be 'high' or 'max', got {quality!r}"
+            )
         return value
     env = os.environ.get(QUALITY_ENV)
     if env and env.strip().lower() in QUALITY_CHOICES:
@@ -54,14 +61,18 @@ def choose_quality(
     if interactive is None:
         interactive = sys.stdin.isatty()
     if not interactive:
-        return "medium"
+        return "high"
     if note:
         print(HARDWARE_NOTICE, flush=True)
-    answer = input("Select quality [medium/high] (default: medium): ").strip().lower()
-    return answer if answer in QUALITY_CHOICES else "medium"
+    answer = input("Select quality [high/max] (default: high): ").strip().lower()
+    if answer in QUALITY_CHOICES:
+        return answer
+    if answer == "medium":
+        print("[3D DOTS] 'medium' was replaced; using 'high'.", flush=True)
+    return "high"
 
 
-def run_script(script: Path, *, quality: str = "medium") -> int:
+def run_script(script: Path, *, quality: str = "high") -> int:
     """Run *script* with the selected quality exported to its environment."""
 
     env = os.environ.copy()

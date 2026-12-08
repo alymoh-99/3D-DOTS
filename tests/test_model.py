@@ -39,13 +39,13 @@ def test_default_callback_only_evaluates_base_level() -> None:
     model = ConnectedModel.from_callback(callback, frame_count=2)
     assert model.density_values == (1.0,)
     assert model.density_options == (1.0, 2.0, 4.0)
-    assert model.quality == "medium"
+    assert model.quality == "high"
     assert len(calls) == 2  # one evaluation per frame, not per UI density
-    assert {round(resolution, 3) for resolution, _t in calls} == {0.84}
+    assert {round(resolution, 3) for resolution, _t in calls} == {1.0}
 
-    high = ConnectedModel.from_callback(callback, frame_count=1, quality="high")
-    assert high.quality == "high"
-    assert calls[-1][0] == 1.0
+    dense = ConnectedModel.from_callback(callback, frame_count=1, quality="max")
+    assert dense.quality == "max"
+    assert calls[-1][0] == pytest.approx(1.35)
 
 
 def test_animated_points_shared_and_per_frame_edges() -> None:
@@ -133,17 +133,21 @@ def test_quality_profiles_scale_generation(monkeypatch) -> None:
         calls.append(resolution)
         return {"points": _line_points(3)}
 
-    medium = ConnectedModel.from_callback(callback, quality="medium")
     high = ConnectedModel.from_callback(callback, quality="high")
-    assert medium.quality == "medium"
+    dense = ConnectedModel.from_callback(callback, quality="max")
     assert high.quality == "high"
-    assert calls[0] == pytest.approx(0.84)
-    assert calls[1] == pytest.approx(1.0)
-    assert medium.part_colors[0] != "#000000"
+    assert dense.quality == "max"
+    assert calls[0] == pytest.approx(1.0)
+    assert calls[1] == pytest.approx(1.35)
+    assert high.part_colors[0] != "#000000"
 
-    monkeypatch.setenv("THREEDDOTS_QUALITY", "high")
+    monkeypatch.setenv("THREEDDOTS_QUALITY", "max")
     automatic = ConnectedModel.from_callback(callback)
-    assert automatic.quality == "high"
+    assert automatic.quality == "max"
+
+    # `max` is the heavier profile, so its default frame budgets are larger.
+    assert dense.max_points > high.max_points
+    assert dense.max_edges > high.max_edges
 
 
 def test_callback_is_reevaluated_at_each_density_and_time() -> None:

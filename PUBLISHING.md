@@ -1,4 +1,4 @@
-# 3D DOTS — terminal commands & publishing guide
+﻿# 3D DOTS â€” terminal commands & publishing guide
 
 This is the complete command reference for running, testing, packaging, uploading
 to GitHub, and making the library downloadable/installable by other people.
@@ -79,7 +79,7 @@ python examples/wave.py
 ```
 
 Each script writes a companion HTML file named after the Python file, for example
-`human_wireframe.py` → `human_wireframe.html`.
+`human_wireframe.py` â†’ `human_wireframe.html`.
 
 ---
 
@@ -89,9 +89,9 @@ After `pip install -e .`, these console commands are available:
 
 ```bash
 3ddots --help
-3ddots run sim.py                  # prompts for medium/high
+3ddots run sim.py                  # prompts for high/max
 3ddots run sim.py --quality high   # no prompt
-3ddots run sim.py --quality medium
+3ddots run sim.py --quality max
 3ddots watch sim.py                # re-run when sim.py is saved
 3ddots watch sim.py --quality high
 3ddots-watch sim.py --once         # one run, CI-friendly
@@ -102,7 +102,7 @@ python -m threeddots               # same as 3ddots-demo
 python -m threeddots.cli --help
 ```
 
-The `medium`/`high` prompt displays the CPU/GPU notice before asking. You can
+The `high`/`max` prompt displays the CPU/GPU notice before asking. You can
 also set the environment variable:
 
 ```powershell
@@ -337,7 +337,7 @@ git push
 
 ## 7. How other people install from GitHub
 
-### Option A — install directly from Git
+### Option A â€” install directly from Git
 
 ```bash
 pip install "git+https://github.com/<USER>/<REPO>.git"
@@ -355,10 +355,10 @@ With `uv`:
 uv add "git+https://github.com/<USER>/<REPO>.git"
 ```
 
-### Option B — download the ZIP from GitHub
+### Option B â€” download the ZIP from GitHub
 
 1. Open `https://github.com/<USER>/<REPO>`.
-2. **Code → Download ZIP**.
+2. **Code â†’ Download ZIP**.
 3. Unzip, then:
 
 Windows PowerShell:
@@ -379,7 +379,7 @@ source .venv/bin/activate
 pip install .
 ```
 
-### Option C — install from a GitHub Release
+### Option C â€” install from a GitHub Release
 
 Download `3d_dots-<VERSION>-py3-none-any.whl` from the release, then:
 

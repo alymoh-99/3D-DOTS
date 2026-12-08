@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import numpy as np
 
@@ -36,7 +36,7 @@ def test_scene_animation_moves_geometry_but_preserves_topology() -> None:
 
 def test_resolution_and_quality_scale_monotonically() -> None:
     scene = StationScene(SceneConfig(frame_count=2, quality="high"))
-    low = scene.generate(0.55, 0.0, quality="medium")
+    low = scene.generate(0.55, 0.0, quality="high")
     normal = scene.generate(1.0, 0.0, quality="high")
     high = scene.generate(2.0, 0.0, quality="high")
     assert low.stats.points < normal.stats.points < high.stats.points

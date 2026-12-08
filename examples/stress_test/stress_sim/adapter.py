@@ -76,13 +76,19 @@ def validate_geometry(scene: StationScene | None = None) -> dict[str, Any]:
     issues = scene.validate(resolution=1.0, t=0.0)
     if issues:
         raise AssertionError("; ".join(issues))
-    low = scene.generate(resolution=0.55, t=0.0, quality="medium")
+    low = scene.generate(resolution=0.55, t=0.0, quality="high")
     mid = scene.generate(resolution=1.0, t=0.0, quality="high")
     high = scene.generate(resolution=2.0, t=0.0, quality="high")
+    dense = scene.generate(resolution=1.0, t=0.0, quality="max")
     if not (low.mesh.point_count < mid.mesh.point_count < high.mesh.point_count):
         raise AssertionError("point counts do not scale monotonically")
     if not (low.mesh.edge_count < mid.mesh.edge_count < high.mesh.edge_count):
         raise AssertionError("edge counts do not scale monotonically")
+    # `max` must out-resolve `high` at the same resolution multiplier.
+    if not (mid.mesh.point_count < dense.mesh.point_count):
+        raise AssertionError("max quality does not exceed high quality")
+    if not (mid.mesh.edge_count < dense.mesh.edge_count):
+        raise AssertionError("max quality does not densify edges")
     first = scene.generate(resolution=1.0, t=0.0)
     second = scene.generate(resolution=1.0, t=1.7)
     if not np.array_equal(first.mesh.edges, second.mesh.edges):
@@ -94,6 +100,7 @@ def validate_geometry(scene: StationScene | None = None) -> dict[str, Any]:
         "low": low.summary(),
         "mid": mid.summary(),
         "high": high.summary(),
+        "max": dense.summary(),
         "parts": [part.name for part in Part],
     }
 

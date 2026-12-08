@@ -7,9 +7,10 @@ of `threeddots`:
 - 11 independently colored parts;
 - time-varying kinematics, deformation, thermal physics, and orbital motion;
 - `1x`, `2x`, and `4x` resolution;
-- `medium` and `high` quality profiles;
+- the `high` and `max` quality profiles, including the dense solid-fill pass;
 - live Python re-evaluation, standalone export, part color customization, and
-  safety caps.
+  safety caps;
+- CPU/GPU/RAM measurement of the whole conversion (`profile` command).
 
 It is intentionally **outside** `src/threeddots` and is not imported by the
 installed package. The wheel does not include this directory.
@@ -29,11 +30,14 @@ cd examples/stress_test
 # Validate the scene and print the 11 parts
 python run_stress.py validate
 
-# Build the stress matrix
+# Build the quality/resolution matrix
 python run_stress.py benchmark
 
 # Export a standalone HTML snapshot
-python run_stress.py export --quality high --frames 90
+python run_stress.py export --quality max --frames 90
+
+# Measure CPU/GPU/VRAM/FPS of the conversion and the rendered page
+python run_stress.py profile --frames 90
 
 # Start the live Python server (opens a browser)
 python run_stress.py live --quality high --frames 90
@@ -58,7 +62,7 @@ PYTHONPATH=src:examples/stress_test python examples/stress_test/run_stress.py va
 examples/stress_test/
   run_stress.py                  # thin launcher
   stress_sim/
-    config.py                    # quality/resolution detail, budgets, stats
+    config.py                    # high/max detail, budgets, stats
     mathutils.py                 # vectors, bases, curves, modal helpers
     mesh.py                      # MeshBuilder / MeshData (wireframe assembly)
     parts.py                     # 11-part enum, palette, descriptions
@@ -68,6 +72,7 @@ examples/stress_test/
     scene.py                     # StationScene orchestrator
     adapter.py                   # threeddots model builder + validation
     benchmark.py                 # resolution/quality stress matrix
+    monitor.py                   # CPU/GPU/RAM sampling + reporting
     cli.py                       # run_stress command interface
     subsystems/
       base.py                    # BuildContext / Subsystem protocol
@@ -88,7 +93,7 @@ examples/stress_test/
     test_benchmark.py
 ```
 
-About **3,400 lines of Python** before the README.
+About **3,500 lines of Python** before the README.
 
 ---
 
@@ -109,8 +114,7 @@ About **3,400 lines of Python** before the README.
 | 10 | Shield | large curved surface grid with modal ripple and struts |
 
 Dynamic part counts are handled by `threeddots`; the station uses 11 explicitly
-and does not rely on any fixed count in the library. The viewer's part color
-panel lists all 11 and every part can be recolored independently.
+and does not rely on any fixed count in the library.
 
 ---
 
@@ -127,45 +131,101 @@ Every subsystem is a pure function of simulated time `t`:
 - the station's orbital altitude and illumination vary.
 
 Because frames are analytic, timeline scrubbing to frame `N` produces exactly
-the same geometry as playing to `N`. Edge topology is stable for a given
-resolution/quality; density changes only from the viewer's subdivision and
-surface pass.
+the same geometry as playing to `N`.
 
 ---
 
 ## Resolution and quality
 
-The default quality is `medium`. Set `high` for the dense profile.
+The default quality is `high`. `max` asks every subsystem for 35% more
+segments and turns `2x`/`4x` into a dense, area-tessellated surface.
 
-| Quality | Generator sampling | At 4x |
-|---|---:|---|
-| medium | 84% | lighter, ~70% of high surface density |
-| high | 100% | dense surface fill + anchored smoothing |
+| Quality | Generator sampling | At 2x | At 4x |
+|---|---:|---|---|
+| `high` | 100% | subdivision only | centroid fill + smoothing |
+| `max` | 135% | sub-grid tessellation | sub-grid tessellation (denser) |
 
-Observed one-frame generation counts (no viewer subdivision):
+Observed one-frame generation counts (no viewer subdivision), `points / edges`:
 
-| Quality | 0.5x | 1x | 2x | 4x |
-|---|---:|---:|---:|---:|
-| medium | 1,728 / 3,012 | 3,716 / 6,847 | 14,721 / 28,953 | 78,086 / 162,673 |
-| high | 1,771 / 3,096 | 5,121 / 9,590 | 22,431 / 44,839 | 121,959 / 257,441 |
+| Quality | 0.5x | 1x | 2x | 4x | 4x build |
+|---|---:|---:|---:|---:|---:|
+| `high` | 1,771 / 3,096 | 5,121 / 9,590 | 22,431 / 44,839 | 121,959 / 257,441 | 2.6 s |
+| `max` | 2,451 / 4,394 | 9,402 / 18,111 | 45,507 / 93,087 | 267,446 / 575,215 | 5.3 s |
 
-`points / edges` at each resolution. Build times at high 4x are roughly
-3–5 seconds on the test machine; this is deliberately a stress case.
+`max`/`high` point ratio at 4x is **2.19x**. The 4x `max` build is deliberately
+a stress case: five seconds of NumPy on four cores.
 
-In the viewer:
+What the browser then does with those base frames (measured on the reference
+machine):
 
-- `1x` embeds the Python base frame;
-- `2x` and `4x` subdivide edges and rebuild buffers;
-- high + `4x` adds face-centroid fill, seam stitching, and Laplacian smoothing;
-- the browser safety cap can show `resolution capped for safety`;
-- the cache is byte-capped and frames are cached only up to 120 entries.
+| Quality | 1x points / edges | 2x | 4x | 4x FPS | 4x rebuild |
+|---|---:|---:|---:|---:|---:|
+| `high` | 5,121 / 9,590 | 14,711 / 19,180 | 109,678 / 131,200 | 60.7 | 52 ms |
+| `max` | 9,402 / 18,111 | 301,711 / 743,630 | 426,231 / 1,000,844 | 56.5 | 139 ms |
 
-A local browser run of the high-4x preview showed approximately:
+Density is capped by `ViewerConfig` (`max_surface_max_points=600_000`,
+`max_surface_max_edges=1_200_000`); the HUD reports `solid fill capped`,
+`seam stitching skipped`, or `resolution capped for safety` when a guard fires.
+
+---
+
+## CPU / GPU measurement
+
+`run_stress.py profile` wraps the conversion in
+`stress_sim.monitor.ResourceMonitor` and also drives the exported page in
+headless Chrome through `tools/viewer_probe.mjs`.
+
+```bash
+python run_stress.py profile --frames 90                       # both profiles
+python run_stress.py profile --quality max --densities 1 2 4   # one profile
+python run_stress.py profile --no-browser                      # Python side only
+python run_stress.py profile --screenshot assets/station.png   # also capture PNG
+```
+
+What it records:
+
+- wall time for the model build and the HTML export;
+- system CPU % (average and peak) and the process CPU %;
+- resident-set-size start/peak/delta in MiB;
+- GPU name, utilization %, VRAM used/total, temperature, power, SM clock —
+  sampled from `nvidia-smi` (no CUDA bindings needed);
+- per-density browser numbers: point/edge counts, rebuild milliseconds, real
+  rendered FPS, JS heap, WebGL renderer string, and a framebuffer coverage
+  metric that counts gaps.
+
+`nvidia-smi` and `psutil` are optional: without them the report simply omits
+GPU/CPU detail instead of failing.
+
+### Reference results (Intel i3-10105F, GTX 960 4 GB, 16 GB RAM)
+
+90-frame model, headless Chrome 1600x900:
 
 ```text
-119,320 points / 144,056 edges / 11 parts / ~60 FPS
-surface fill: 6,157 inferred faces, 5,142 seam vertices
+high: build+export  11.6 s   cpu 17.9% avg / 30.7% peak   rss 118 MiB (+78)
+      4x          109,678 pts / 131,200 edges  60.7 fps  coverage 28.4%
+max:  build+export  20.8 s   cpu 20.2% avg / 54.9% peak   rss 215 MiB (+128)
+      4x          426,231 pts / 1,000,844 edges  56.5 fps  coverage 41.3%
 ```
+
+Coverage is the fraction of the model's screen-space bounding box that is lit.
+At 4x, `max` also reduces the number of scanlines containing a gap wider than
+4 px from **122/366** (`high`) to **9/319** — that is the gap-free behaviour the
+profile exists for.
+
+### What each profile consumes
+
+| | `high` | `max` |
+|---|---|---|
+| Python build + export (90 frames) | ~12 s | ~21 s |
+| Peak Python RSS | ~120 MiB | ~215 MiB |
+| CPU utilisation | ~1.4 cores avg | ~1.6 cores avg, ~4.4 peak |
+| HTML size | 17.1 MiB | 15.9 MiB (timeline sampled to 45 frames) |
+| VRAM (marginal, 4x) | ~0 MiB over 1x | ~35 MiB over 1x |
+| 4x FPS on a GTX 960 | 60.7 | 56.5 |
+
+**Guidance:** iterate on `high`; render on `max`. Reach for `max` + `4x` only
+with ≥4 GB VRAM — at ~1M edges the line draw becomes GPU-bound (99% peak
+utilization measured). On integrated graphics, stay on `high` and `1x`/`2x`.
 
 ---
 
@@ -185,9 +245,10 @@ surface fill: 6,157 inferred faces, 5,142 seam vertices
 | `cargo` | moving pods, rail clamps, carousel phase |
 | `shield` | large curved grid, modal ripple, support struts |
 | `connectors` | inter-part trusses and seam blending |
+| `monitor` | CPU/GPU sampling, report aggregation, graceful degradation |
 
 The source cells intentionally include quads, triangles, open grids, closed
-torus rings, and open tubes so the viewer's face inference behaves differently
+torus rings, and open tubes so the viewer's cell inference behaves differently
 across the station.
 
 ---
@@ -200,15 +261,10 @@ Run only the isolated stress-test suite:
 python -m pytest examples/stress_test/tests -q
 ```
 
-Tests cover:
-
-- vector/rotation/curve math;
-- mesh de-duplication and index safety;
-- part count and part id range;
-- animation moves geometry while preserving base topology;
-- medium/high and resolution scaling;
-- model payload, part colors, and live evaluation;
-- benchmark table and budget helpers.
+Covers vector/rotation/curve math, mesh de-duplication and index safety, part
+count and id ranges, animation moving geometry without changing topology,
+`high`/`max` and resolution scaling, payload/part colors/live evaluation, the
+benchmark table and budget helpers.
 
 Root package tests remain separate:
 
@@ -224,16 +280,17 @@ pytest -q
 python run_stress.py validate
 python run_stress.py benchmark
 python run_stress.py benchmark --bench-resolutions 1 2 4
-python run_stress.py summary --quality high --frames 4
-python run_stress.py export --quality high --frames 90 --output preview.html
-python run_stress.py export --quality medium --frames 90 --output preview.html --open
-python run_stress.py live --quality high --frames 90 --no-open
+python run_stress.py summary --quality max --frames 4
+python run_stress.py export --quality max --frames 90 --output preview.html
+python run_stress.py export --quality high --frames 90 --output preview.html --open
+python run_stress.py live --quality max --frames 90 --no-open
+python run_stress.py profile --frames 90 --screenshot assets/station.png
 ```
 
 Useful flags:
 
 ```text
---quality medium|high
+--quality high|max
 --frames N
 --fps F
 --resolution R
@@ -243,6 +300,15 @@ Useful flags:
 --no-micro-details
 --output PATH
 --no-open / --open
+
+profile only:
+--output-dir DIR        where the measured HTML is written (default: output)
+--json PATH             full measurement record (default: output/profile.json)
+--densities 1 2 4       viewer detail levels to measure
+--no-browser            Python-side measurement only
+--width / --height      headless viewport (default 1600x900)
+--measure MS            how many ms of rendered frames to average
+--screenshot PATH       capture a PNG of the densest browser run
 ```
 
 `--static` freezes all time-dependent fields for deterministic stress runs.
@@ -260,26 +326,34 @@ directory additionally ignores:
 __pycache__/
 *.html
 output/
+.pytest_cache/
 ```
 
 Export to `output/` for local experiments:
 
 ```bash
 python run_stress.py export --output output/station.html
+python run_stress.py profile            # writes output/profile.json + HTML
 ```
 
-No generated HTML, build cache, or virtual environment should be committed.
+No generated HTML, benchmark JSON, build cache, or virtual environment should
+be committed.
 
 ---
 
 ## Performance troubleshooting
 
-- Start with `medium`, `1x`, and `--frames 60`.
-- Use `2x` before `4x`; high + `4x` intentionally stress-tests the surface pass.
-- If the viewer reports `surface pass capped` or `resolution capped for safety`,
-  that is the guard working. Lower the scene resolution or use `medium`.
+- Start with `high`, `1x`, and `--frames 60`.
+- Use `2x` before `4x`; `max` + `4x` intentionally stress-tests the solid-fill
+  pass.
+- If the viewer reports `solid fill capped` or `resolution capped for safety`,
+  that is the guard working. Lower the scene resolution, use `high`, or raise
+  the `ViewerConfig` ceilings deliberately.
+- `seam stitching skipped` appears above 300k vertices by design; the geometry
+  is still dense, it just stops blending part boundary colors.
 - If the exported HTML is large, reduce `--frames`; each base frame carries
-  points, edges, and part ids.
+  points, edges, and part ids. `max` frames are bigger, so long animations can
+  hit `max_payload_bytes` and get timeline-sampled (the viewer says so).
 - The HTML viewer needs network access for the pinned Three.js/OrbitControls
   CDN.
 - Keep generated output out of Git; use a release artifact or GitHub Pages if

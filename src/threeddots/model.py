@@ -29,8 +29,19 @@ from .subdivision import subdivide_edges_with_attributes
 
 DEFAULT_DENSITIES: tuple[float, ...] = (1.0, 2.0, 4.0)
 
-QUALITY_SCALES: Mapping[str, float] = {"medium": 0.84, "high": 1.0}
-DEFAULT_QUALITY = "medium"
+# ``high`` samples generators at full resolution.  ``max`` additionally asks
+# the generator for 35% more geometry along every parametric axis, then the
+# viewer's solid-fill pass turns the extra resolution into a dense, gap-free
+# surface instead of a longer sparse wireframe.
+QUALITY_SCALES: Mapping[str, float] = {"high": 1.0, "max": 1.35}
+QUALITY_CHOICES: tuple[str, ...] = ("high", "max")
+DEFAULT_QUALITY = "high"
+
+# Per-profile hard budgets.  ``max`` is meant for mid-range GPUs (a 4 GB
+# GTX 960 handles the 900k-edge ceiling at 60 FPS), so it gets a larger but
+# still bounded ceiling than ``high``.
+QUALITY_POINT_BUDGETS: Mapping[str, int] = {"high": 120_000, "max": 240_000}
+QUALITY_EDGE_BUDGETS: Mapping[str, int] = {"high": 240_000, "max": 480_000}
 
 # Distinct, dark-background-safe part colors.  None is pure black.
 DEFAULT_PART_COLORS: tuple[str, ...] = (
@@ -57,12 +68,30 @@ def resolve_quality(quality: str | None = None) -> str:
     value = quality or os.environ.get("THREEDDOTS_QUALITY") or DEFAULT_QUALITY
     value = str(value).strip().lower()
     if value not in QUALITY_SCALES:
-        raise ValueError("quality must be 'medium' or 'high'")
+        if value == "medium":
+            raise ValueError(
+                "quality 'medium' was replaced by 'high' and 'max'; use "
+                "'high' for the everyday profile or 'max' for dense "
+                "near-solid geometry"
+            )
+        raise ValueError(
+            f"quality must be 'high' or 'max', got {quality!r}"
+        )
     return value
 
 
 def quality_scale(quality: str) -> float:
     return QUALITY_SCALES[resolve_quality(quality)]
+
+
+def quality_budgets(quality: str | None = None) -> tuple[int, int]:
+    """Return the ``(max_points, max_edges)`` defaults for a quality profile."""
+
+    resolved = resolve_quality(quality)
+    return (
+        QUALITY_POINT_BUDGETS[resolved],
+        QUALITY_EDGE_BUDGETS[resolved],
+    )
 
 
 def _sanitize_part_color(value: str) -> str:
@@ -183,8 +212,8 @@ class ConnectedModel:
     part_count: int = 1
     part_colors: tuple[str, ...] = DEFAULT_PART_COLORS
     part_labels: tuple[int, ...] = ()
-    max_points: int = 120_000
-    max_edges: int = 240_000
+    max_points: int | None = None
+    max_edges: int | None = None
     model_fn: ModelCallback | None = field(
         default=None, repr=False, compare=False
     )
@@ -208,6 +237,16 @@ class ConnectedModel:
             self, "density_options", _validate_densities(self.density_options)
         )
         object.__setattr__(self, "quality", resolve_quality(self.quality))
+        budget_points, budget_edges = quality_budgets(self.quality)
+        resolved_points = (
+            budget_points if self.max_points is None else int(self.max_points)
+        )
+        resolved_edges = (
+            budget_edges if self.max_edges is None else int(self.max_edges)
+        )
+        _validate_budget(resolved_points, resolved_edges)
+        object.__setattr__(self, "max_points", resolved_points)
+        object.__setattr__(self, "max_edges", resolved_edges)
         if int(self.part_count) < 1:
             raise ValueError("part_count must be at least 1")
         object.__setattr__(self, "part_count", int(self.part_count))
@@ -238,8 +277,8 @@ class ConnectedModel:
         density_options: Sequence[float] = DEFAULT_DENSITIES,
         quality: str | None = None,
         part_colors: Sequence[str] | None = None,
-        max_points: int = 120_000,
-        max_edges: int = 240_000,
+        max_points: int | None = None,
+        max_edges: int | None = None,
         name: str = "3D DOTS",
         metadata: Mapping[str, Any] | None = None,
     ) -> ConnectedModel:
@@ -266,8 +305,10 @@ class ConnectedModel:
         part_frames = _as_part_frames(part_ids, frame_count, frames_points)
         density_values = _validate_densities(densities)
         options = _validate_densities(density_options)
-        _validate_budget(max_points, max_edges)
         resolved_quality = resolve_quality(quality)
+        max_points, max_edges = _resolve_budget(
+            max_points, max_edges, resolved_quality
+        )
 
         levels: list[DensityLevel] = []
         warnings: list[str] = []
@@ -323,8 +364,8 @@ class ConnectedModel:
         density_options: Sequence[float] = DEFAULT_DENSITIES,
         quality: str | None = None,
         part_colors: Sequence[str] | None = None,
-        max_points: int = 120_000,
-        max_edges: int = 240_000,
+        max_points: int | None = None,
+        max_edges: int | None = None,
         name: str = "3D DOTS",
         metadata: Mapping[str, Any] | None = None,
     ) -> ConnectedModel:
@@ -349,8 +390,10 @@ class ConnectedModel:
             raise ValueError("t_start must be finite")
         density_values = _validate_densities(densities)
         options = _validate_densities(density_options)
-        _validate_budget(max_points, max_edges)
         resolved_quality = resolve_quality(quality)
+        max_points, max_edges = _resolve_budget(
+            max_points, max_edges, resolved_quality
+        )
         scale = quality_scale(resolved_quality)
 
         levels: list[DensityLevel] = []
@@ -597,6 +640,20 @@ def _validate_budget(max_points: int, max_edges: int) -> None:
         raise ValueError("max_points must be a positive integer")
     if not isinstance(max_edges, (int, np.integer)) or max_edges < 0:
         raise ValueError("max_edges must be a non-negative integer")
+
+
+def _resolve_budget(
+    max_points: int | None, max_edges: int | None, quality: str
+) -> tuple[int, int]:
+    """Fill omitted budgets from the selected quality profile."""
+
+    points, edges = quality_budgets(quality)
+    if max_points is not None:
+        points = int(max_points)
+    if max_edges is not None:
+        edges = int(max_edges)
+    _validate_budget(points, edges)
+    return points, edges
 
 
 def _as_point_frames(points: Any) -> list[FloatArray]:

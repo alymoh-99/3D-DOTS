@@ -478,9 +478,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--quality",
-        choices=("medium", "high"),
+        choices=("high", "max"),
         default=None,
-        help="geometry profile (default: THREEDDOTS_QUALITY or medium)",
+        help="geometry profile (default: THREEDDOTS_QUALITY or high)",
     )
     parser.add_argument(
         "--output",

@@ -32,6 +32,12 @@ def _model() -> ConnectedModel:
     )
 
 
+def _payload(html: str) -> dict:
+    start = html.index("const DATA = ") + len("const DATA = ")
+    end = html.index(";\nconst UI", start)
+    return json.loads(html[start:end])
+
+
 def test_render_html_contains_viewer_and_compact_payload() -> None:
     html = render_html(_model(), title="Test <viewer>")
     assert html.startswith("<!doctype html>")
@@ -81,12 +87,29 @@ def test_lean_html_uses_cdn_and_is_small() -> None:
     payload = json.loads(html[start:end])
     assert payload["partCount"] == 1
     assert payload["partColors"]
-    assert payload["quality"] in ("medium", "high")
+    assert payload["quality"] in ("high", "max")
     assert payload["ui"]["surfaceFill"] is True
     assert payload["ui"]["surfaceSmoothing"] is True
     assert payload["ui"]["surfaceMaxPoints"] > 0
+    assert payload["ui"]["solidFill"] is True
+    assert payload["ui"]["solidFillMaxK"] >= 2
     assert "findSurfaceFaces" in html
     assert "smoothPoints" in html
+    assert "function solidifyFrame" in html
+    assert "function fillSurfacePatches" in html
+    assert "function buildCSR" in html
+
+
+def test_max_profile_raises_browser_budget_and_embeds_solid_fill() -> None:
+    high = ConnectedModel.from_arrays(_model_points(), quality="high")
+    dense = ConnectedModel.from_arrays(_model_points(), quality="max")
+    high_payload = _payload(render_html(high))
+    max_payload = _payload(render_html(dense))
+    assert high_payload["quality"] == "high"
+    assert max_payload["quality"] == "max"
+    assert max_payload["ui"]["surfaceMaxPoints"] > high_payload["ui"]["surfaceMaxPoints"]
+    assert max_payload["ui"]["surfaceMaxEdges"] > high_payload["ui"]["surfaceMaxEdges"]
+    assert max_payload["ui"]["solidFill"] is True
 
 
 def test_part_colors_and_part_ids_are_embedded() -> None:
