@@ -44,8 +44,9 @@ pip install -e ".[test]"
 ```
 
 Only NumPy is required. Three.js and OrbitControls load from a pinned CDN, so
-there are no large vendored files in the wheel. The installed wheel is ~168 KiB
-of Python; `examples/` and `assets/` are never installed.
+there are no large vendored files in the wheel. The installed wheel is ~176 KiB
+of Python (`viewer.py` dominates, because the viewer's JavaScript lives in it);
+`examples/` and `assets/` are never installed.
 
 ## Quick start
 
