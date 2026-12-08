@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/3d-dots.svg)](https://pypi.org/project/3d-dots/)
 [![Python](https://img.shields.io/pypi/pyversions/3d-dots.svg)](https://pypi.org/project/3d-dots/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/alysonmoh-lgtm/3D-DOTS/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/alymoh-99/3D-DOTS/blob/main/LICENSE)
 
 **3D DOTS** turns Python-generated vertices and edges into a fast, part-colored
 WebGL scene. “Dots” are structural **vertices** that anchor continuous
@@ -312,7 +312,7 @@ responses, surface-pass configuration, auto naming, and the CLI watch workflow.
 
 ## Publishing and downloads
 
-See [PUBLISHING.md](https://github.com/alysonmoh-lgtm/3D-DOTS/blob/main/PUBLISHING.md) for the full terminal command reference,
+See [PUBLISHING.md](https://github.com/alymoh-99/3D-DOTS/blob/main/PUBLISHING.md) for the full terminal command reference,
 GitHub upload/release steps, PyPI publishing, and the commands other people use
 to install from GitHub or a wheel.
 

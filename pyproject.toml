@@ -25,9 +25,9 @@ classifiers = [
 dependencies = ["numpy>=1.23"]
 
 [project.urls]
-Homepage = "https://github.com/alysonmoh-lgtm/3D-DOTS"
-Source = "https://github.com/alysonmoh-lgtm/3D-DOTS"
-Issues = "https://github.com/alysonmoh-lgtm/3D-DOTS/issues"
+Homepage = "https://github.com/alymoh-99/3D-DOTS"
+Source = "https://github.com/alymoh-99/3D-DOTS"
+Issues = "https://github.com/alymoh-99/3D-DOTS/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
