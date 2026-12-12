@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "3d-dots"
-version = "0.2.0"
+version = "0.2.1"
 description = "3D DOTS: turn Python point/edge geometry into a fast, part-colored WebGL viewer"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -11,7 +11,7 @@ Quick start::
     # export_html(model) # export, auto-named after this script
 """
 
-__version__ = "0.1.1"
+__version__ = "0.2.1"
 
 from .data import (
     FloatArray,

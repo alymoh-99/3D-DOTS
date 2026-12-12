@@ -7,7 +7,7 @@
       "gpuRequested": true,
       "density": 4,
       "errors": [],
-      "readyMs": 716,
+      "readyMs": 1358,
       "gl": {
         "vendor": "Google Inc. (NVIDIA)",
         "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 960 (0x00001401) Direct3D11 vs_5_0 ps_5_0, D3D11)",
@@ -16,48 +16,225 @@
       },
       "densityResult": {
         "ok": true,
-        "ms": 52
+        "ms": 134
       },
-      "transformMs": 52,
+      "transformMs": 134,
       "counts": {
-        "points": 109678,
-        "edges": 131200
+        "points": 99174,
+        "edges": 118272
       },
       "surface": {
         "applied": true,
         "skipped": false,
-        "faces": 6157,
+        "faces": 5349,
         "patches": 0,
         "fillCapped": false,
         "stitchSkipped": false,
         "seams": 0,
-        "densityCapped": true
+        "densityCapped": false
       },
-      "fps": 60.9,
-      "fpsSmooth": 58.27671989392954,
+      "fps": 60.5,
+      "fpsSmooth": 55.05006843359865,
       "memory": {
-        "usedJSHeapMB": 17,
+        "usedJSHeapMB": 18,
         "totalJSHeapMB": 26
       },
       "coverage": {
         "width": 1264,
         "height": 665,
-        "lit": 26426,
+        "lit": 25789,
         "bbox": [
           495,
           189,
-          800,
+          801,
           490
         ],
-        "coveragePct": 28.6,
+        "coveragePct": 27.8,
         "rowMaxGapPx": 136,
-        "rowsWithGapsOver4": 98,
+        "rowsWithGapsOver4": 111,
         "rowsWithContent": 302
       },
       "screenshot": "C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_station_high.png",
-      "elementCount": 262400,
+      "elementCount": 236544,
       "html": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_high.html",
-      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_high.png"
+      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_high.png",
+      "shape": {
+        "ok": true,
+        "url": "file:///C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_station_high.html",
+        "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "errors": [],
+        "densities": {
+          "1": {
+            "geom": {
+              "pointCount": 5121,
+              "edgeCount": 9590,
+              "bbox": {
+                "min": [
+                  -10.625,
+                  -8.4399995803833,
+                  -7
+                ],
+                "max": [
+                  10.625,
+                  10.62472152709961,
+                  7
+                ]
+              },
+              "sampledEdges": 9590,
+              "zeroLength": 0,
+              "edgeP50": 0.18321788573283526,
+              "edgeP95": 1.4618208403426605,
+              "edgeP99": 2.615857404706915,
+              "edgeMax": 3.9936106554915947
+            },
+            "counts": {
+              "points": 5121,
+              "edges": 9590
+            },
+            "surface": {
+              "applied": false,
+              "skipped": false,
+              "faces": 0,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 24246,
+            "coveragePct": 26.1,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 1,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "2": {
+            "geom": {
+              "pointCount": 14711,
+              "edgeCount": 19180,
+              "bbox": {
+                "min": [
+                  -10.625,
+                  -8.4399995803833,
+                  -7
+                ],
+                "max": [
+                  10.625,
+                  10.62472152709961,
+                  7
+                ]
+              },
+              "sampledEdges": 19180,
+              "zeroLength": 0,
+              "edgeP50": 0.09160896036077082,
+              "edgeP95": 0.7309104927308405,
+              "edgeP99": 1.307928791745734,
+              "edgeMax": 1.9968054069493844
+            },
+            "counts": {
+              "points": 14711,
+              "edges": 19180
+            },
+            "surface": {
+              "applied": false,
+              "skipped": false,
+              "faces": 0,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 23978,
+            "coveragePct": 25.9,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.5,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "4": {
+            "geom": {
+              "pointCount": 99174,
+              "edgeCount": 118272,
+              "bbox": {
+                "min": [
+                  -10.625,
+                  -8.4399995803833,
+                  -7
+                ],
+                "max": [
+                  10.625,
+                  10.62472152709961,
+                  7
+                ]
+              },
+              "sampledEdges": 118272,
+              "zeroLength": 0,
+              "edgeP50": 0.0525003007891092,
+              "edgeP95": 0.26527868410283495,
+              "edgeP99": 0.4999999914428645,
+              "edgeMax": 0.9984027375204745
+            },
+            "counts": {
+              "points": 99174,
+              "edges": 118272
+            },
+            "surface": {
+              "applied": true,
+              "skipped": false,
+              "faces": 5349,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 25789,
+            "coveragePct": 27.8,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.25,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          }
+        },
+        "readyMs": 1005,
+        "base": {
+          "pointCount": 5121,
+          "edgeCount": 9590,
+          "edgeP50": 0.18321788573283526
+        },
+        "preservesShape": true
+      }
     },
     "max": {
       "ok": true,
@@ -65,7 +242,7 @@
       "gpuRequested": true,
       "density": 4,
       "errors": [],
-      "readyMs": 876,
+      "readyMs": 1073,
       "gl": {
         "vendor": "Google Inc. (NVIDIA)",
         "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 960 (0x00001401) Direct3D11 vs_5_0 ps_5_0, D3D11)",
@@ -74,48 +251,698 @@
       },
       "densityResult": {
         "ok": true,
-        "ms": 185
+        "ms": 354
       },
-      "transformMs": 185,
+      "transformMs": 354,
       "counts": {
-        "points": 426231,
-        "edges": 1000844
+        "points": 355875,
+        "edges": 812952
       },
       "surface": {
         "applied": true,
         "skipped": false,
         "faces": 0,
-        "patches": 11824,
+        "patches": 10120,
         "fillCapped": false,
         "stitchSkipped": true,
         "seams": 0,
         "densityCapped": false
       },
-      "fps": 59.4,
-      "fpsSmooth": 55.93738354248841,
+      "fps": 60.1,
+      "fpsSmooth": 54.744050475575946,
       "memory": {
-        "usedJSHeapMB": 78,
-        "totalJSHeapMB": 93
+        "usedJSHeapMB": 69,
+        "totalJSHeapMB": 78
       },
       "coverage": {
         "width": 1264,
         "height": 665,
-        "lit": 34622,
+        "lit": 22786,
         "bbox": [
           491,
           206,
-          808,
+          809,
           469
         ],
-        "coveragePct": 41.2,
-        "rowMaxGapPx": 76,
-        "rowsWithGapsOver4": 7,
+        "coveragePct": 27.1,
+        "rowMaxGapPx": 148,
+        "rowsWithGapsOver4": 96,
         "rowsWithContent": 264
       },
       "screenshot": "C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_station_max.png",
-      "elementCount": 2129158,
+      "elementCount": 1625904,
       "html": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_max.html",
-      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_max.png"
+      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_station_max.png",
+      "shape": {
+        "ok": true,
+        "url": "file:///C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_station_max.html",
+        "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "errors": [],
+        "densities": {
+          "1": {
+            "geom": {
+              "pointCount": 9402,
+              "edgeCount": 18111,
+              "bbox": {
+                "min": [
+                  -12.774999618530273,
+                  -8.4399995803833,
+                  -8.825423240661621
+                ],
+                "max": [
+                  12.774999618530273,
+                  10.62472152709961,
+                  8.825423240661621
+                ]
+              },
+              "sampledEdges": 18111,
+              "zeroLength": 0,
+              "edgeP50": 0.16764688399738348,
+              "edgeP95": 0.962019418172748,
+              "edgeP99": 2.0000000147395696,
+              "edgeMax": 4.2668747803602765
+            },
+            "counts": {
+              "points": 9402,
+              "edges": 18111
+            },
+            "surface": {
+              "applied": false,
+              "skipped": false,
+              "faces": 0,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 22241,
+            "coveragePct": 26.4,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 1,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "2": {
+            "geom": {
+              "pointCount": 254532,
+              "edgeCount": 617345,
+              "bbox": {
+                "min": [
+                  -12.774999618530273,
+                  -8.4399995803833,
+                  -8.825423240661621
+                ],
+                "max": [
+                  12.774999618530273,
+                  10.62472152709961,
+                  8.825423240661621
+                ]
+              },
+              "sampledEdges": 123469,
+              "zeroLength": 0,
+              "edgeP50": 0.08457444517791447,
+              "edgeP95": 0.2622499465942383,
+              "edgeP99": 0.4834103489049182,
+              "edgeMax": 2.1334373847546186
+            },
+            "counts": {
+              "points": 254532,
+              "edges": 617345
+            },
+            "surface": {
+              "applied": true,
+              "skipped": false,
+              "faces": 0,
+              "patches": 10120,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 22979,
+            "coveragePct": 27.3,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.5,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "4": {
+            "geom": {
+              "pointCount": 355875,
+              "edgeCount": 812952,
+              "bbox": {
+                "min": [
+                  -12.774999618530273,
+                  -8.4399995803833,
+                  -8.825423240661621
+                ],
+                "max": [
+                  12.774999618530273,
+                  10.62472152709961,
+                  8.825423240661621
+                ]
+              },
+              "sampledEdges": 135492,
+              "zeroLength": 0,
+              "edgeP50": 0.04761906698943688,
+              "edgeP95": 0.21366465540217133,
+              "edgeP99": 0.4087248967567528,
+              "edgeMax": 1.0667188140629558
+            },
+            "counts": {
+              "points": 355875,
+              "edges": 812952
+            },
+            "surface": {
+              "applied": true,
+              "skipped": false,
+              "faces": 0,
+              "patches": 10120,
+              "fillCapped": false,
+              "stitchSkipped": true,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 22786,
+            "coveragePct": 27.1,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.25,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          }
+        },
+        "readyMs": 1665,
+        "base": {
+          "pointCount": 9402,
+          "edgeCount": 18111,
+          "edgeP50": 0.16764688399738348
+        },
+        "preservesShape": true
+      }
+    }
+  },
+  "compare": {
+    "scene": "constellation",
+    "high": {
+      "ok": true,
+      "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "gpuRequested": true,
+      "density": 4,
+      "errors": [],
+      "readyMs": 1330,
+      "gl": {
+        "vendor": "Google Inc. (NVIDIA)",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 960 (0x00001401) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "maxTexture": 16384
+      },
+      "densityResult": {
+        "ok": true,
+        "ms": 50
+      },
+      "transformMs": 50,
+      "counts": {
+        "points": 19639,
+        "edges": 20372
+      },
+      "surface": {
+        "applied": true,
+        "skipped": false,
+        "faces": 221,
+        "patches": 0,
+        "fillCapped": false,
+        "stitchSkipped": false,
+        "seams": 790,
+        "densityCapped": false
+      },
+      "fps": 60.6,
+      "fpsSmooth": 56.2520865976552,
+      "memory": {
+        "usedJSHeapMB": 11,
+        "totalJSHeapMB": 16
+      },
+      "coverage": {
+        "width": 1264,
+        "height": 665,
+        "lit": 55664,
+        "bbox": [
+          472,
+          175,
+          789,
+          486
+        ],
+        "coveragePct": 56.1,
+        "rowMaxGapPx": 28,
+        "rowsWithGapsOver4": 307,
+        "rowsWithContent": 312
+      },
+      "screenshot": "C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_constellation_high.png",
+      "elementCount": 40744,
+      "html": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_constellation_high.html",
+      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_constellation_high.png",
+      "shape": {
+        "ok": true,
+        "url": "file:///C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_constellation_high.html",
+        "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "errors": [],
+        "densities": {
+          "1": {
+            "geom": {
+              "pointCount": 4205,
+              "edgeCount": 4316,
+              "bbox": {
+                "min": [
+                  -6945.53955078125,
+                  -6378.13720703125,
+                  -6378.13720703125
+                ],
+                "max": [
+                  6945.53955078125,
+                  6378.13720703125,
+                  6378.13720703125
+                ]
+              },
+              "sampledEdges": 4316,
+              "zeroLength": 0,
+              "edgeP50": 904.896225119275,
+              "edgeP95": 908.3769577371035,
+              "edgeP99": 5298.539609807895,
+              "edgeMax": 6912.906620277967
+            },
+            "counts": {
+              "points": 4205,
+              "edges": 4316
+            },
+            "surface": {
+              "applied": false,
+              "skipped": false,
+              "faces": 0,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 41563,
+            "coveragePct": 41.8,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 1,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "2": {
+            "geom": {
+              "pointCount": 8521,
+              "edgeCount": 8632,
+              "bbox": {
+                "min": [
+                  -6945.53955078125,
+                  -6378.13720703125,
+                  -6378.13720703125
+                ],
+                "max": [
+                  6945.53955078125,
+                  6378.13720703125,
+                  6378.13720703125
+                ]
+              },
+              "sampledEdges": 8632,
+              "zeroLength": 0,
+              "edgeP50": 452.44807137724206,
+              "edgeP95": 454.1885805388805,
+              "edgeP99": 2649.269882687868,
+              "edgeMax": 3456.4533101389834
+            },
+            "counts": {
+              "points": 8521,
+              "edges": 8632
+            },
+            "surface": {
+              "applied": false,
+              "skipped": false,
+              "faces": 0,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 40620,
+            "coveragePct": 40.9,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.5,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "4": {
+            "geom": {
+              "pointCount": 19639,
+              "edgeCount": 20372,
+              "bbox": {
+                "min": [
+                  -6945.53955078125,
+                  -6378.13720703125,
+                  -6378.13720703125
+                ],
+                "max": [
+                  6945.53955078125,
+                  6378.13720703125,
+                  6378.13720703125
+                ]
+              },
+              "sampledEdges": 20372,
+              "zeroLength": 0,
+              "edgeP50": 226.35461720569384,
+              "edgeP95": 845.918081769797,
+              "edgeP99": 1324.1400688468661,
+              "edgeMax": 1728.2267738398727
+            },
+            "counts": {
+              "points": 19639,
+              "edges": 20372
+            },
+            "surface": {
+              "applied": true,
+              "skipped": false,
+              "faces": 221,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 790,
+              "densityCapped": false
+            },
+            "lit": 55664,
+            "coveragePct": 56.1,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.25,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          }
+        },
+        "readyMs": 1905,
+        "base": {
+          "pointCount": 4205,
+          "edgeCount": 4316,
+          "edgeP50": 904.896225119275
+        },
+        "preservesShape": true
+      }
+    },
+    "max": {
+      "ok": true,
+      "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "gpuRequested": true,
+      "density": 4,
+      "errors": [],
+      "readyMs": 1132,
+      "gl": {
+        "vendor": "Google Inc. (NVIDIA)",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 960 (0x00001401) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "maxTexture": 16384
+      },
+      "densityResult": {
+        "ok": true,
+        "ms": 85
+      },
+      "transformMs": 85,
+      "counts": {
+        "points": 37624,
+        "edges": 52293
+      },
+      "surface": {
+        "applied": true,
+        "skipped": false,
+        "faces": 0,
+        "patches": 428,
+        "fillCapped": false,
+        "stitchSkipped": false,
+        "seams": 1749,
+        "densityCapped": false
+      },
+      "fps": 60.6,
+      "fpsSmooth": 55.10209592580713,
+      "memory": {
+        "usedJSHeapMB": 17,
+        "totalJSHeapMB": 26
+      },
+      "coverage": {
+        "width": 1264,
+        "height": 665,
+        "lit": 73425,
+        "bbox": [
+          476,
+          178,
+          786,
+          487
+        ],
+        "coveragePct": 76.2,
+        "rowMaxGapPx": 45,
+        "rowsWithGapsOver4": 119,
+        "rowsWithContent": 310
+      },
+      "screenshot": "C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_constellation_max.png",
+      "elementCount": 104586,
+      "html": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_constellation_max.html",
+      "png": "C:\\Users\\MEXICAN\\OneDrive\\Desktop\\liberary\\examples\\stress_test\\output\\readme_constellation_max.png",
+      "shape": {
+        "ok": true,
+        "url": "file:///C:/Users/MEXICAN/OneDrive/Desktop/liberary/examples/stress_test/output/readme_constellation_max.html",
+        "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "errors": [],
+        "densities": {
+          "1": {
+            "geom": {
+              "pointCount": 6059,
+              "edgeCount": 6275,
+              "bbox": {
+                "min": [
+                  -6946.541015625,
+                  -6833.884765625,
+                  -6378.13720703125
+                ],
+                "max": [
+                  6925.73291015625,
+                  6833.884765625,
+                  6378.13720703125
+                ]
+              },
+              "sampledEdges": 6275,
+              "zeroLength": 0,
+              "edgeP50": 775.9643929839535,
+              "edgeP95": 778.9730792744438,
+              "edgeP99": 4750.592269447116,
+              "edgeMax": 6911.565377148256
+            },
+            "counts": {
+              "points": 6059,
+              "edges": 6275
+            },
+            "surface": {
+              "applied": false,
+              "skipped": false,
+              "faces": 0,
+              "patches": 0,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 0,
+              "densityCapped": false
+            },
+            "lit": 47815,
+            "coveragePct": 49.3,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 1,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "2": {
+            "geom": {
+              "pointCount": 25060,
+              "edgeCount": 39633,
+              "bbox": {
+                "min": [
+                  -6946.541015625,
+                  -6833.884765625,
+                  -6378.13720703125
+                ],
+                "max": [
+                  6925.73291015625,
+                  6833.884765625,
+                  6378.13720703125
+                ]
+              },
+              "sampledEdges": 39633,
+              "zeroLength": 0,
+              "edgeP50": 497.72594296706734,
+              "edgeP95": 1020.9378537290761,
+              "edgeP99": 1987.6716295573322,
+              "edgeMax": 3455.782688574128
+            },
+            "counts": {
+              "points": 25060,
+              "edges": 39633
+            },
+            "surface": {
+              "applied": true,
+              "skipped": false,
+              "faces": 0,
+              "patches": 428,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 1749,
+              "densityCapped": false
+            },
+            "lit": 73496,
+            "coveragePct": 75.7,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.5,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          },
+          "4": {
+            "geom": {
+              "pointCount": 37624,
+              "edgeCount": 52293,
+              "bbox": {
+                "min": [
+                  -6946.541015625,
+                  -6833.884765625,
+                  -6378.13720703125
+                ],
+                "max": [
+                  6925.73291015625,
+                  6833.884765625,
+                  6378.13720703125
+                ]
+              },
+              "sampledEdges": 52293,
+              "zeroLength": 0,
+              "edgeP50": 203.24746917498518,
+              "edgeP95": 992.9368205903244,
+              "edgeP99": 1186.3212085815678,
+              "edgeMax": 1922.6753788092053
+            },
+            "counts": {
+              "points": 37624,
+              "edges": 52293
+            },
+            "surface": {
+              "applied": true,
+              "skipped": false,
+              "faces": 0,
+              "patches": 428,
+              "fillCapped": false,
+              "stitchSkipped": false,
+              "seams": 1749,
+              "densityCapped": false
+            },
+            "lit": 73425,
+            "coveragePct": 76.2,
+            "width": 1264,
+            "height": 665,
+            "maskSize": {
+              "width": 1264,
+              "height": 665
+            },
+            "bboxDevPct": 0,
+            "maxEdgeRatio": 0.28,
+            "strayEdges": 0,
+            "strayWorst": 0,
+            "spillPct": 0,
+            "spillWorstPx": 0,
+            "missingPct": 0,
+            "preservesShape": true
+          }
+        },
+        "readyMs": 1616,
+        "base": {
+          "pointCount": 6059,
+          "edgeCount": 6275,
+          "edgeP50": 775.9643929839535
+        },
+        "preservesShape": true
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-﻿# 3D DOTS â€” terminal commands & publishing guide
+# 3D DOTS — terminal commands & publishing guide
 
 This is the complete command reference for running, testing, packaging, uploading
 to GitHub, and making the library downloadable/installable by other people.
@@ -8,7 +8,7 @@ Replace these placeholders before running:
 ```text
 <USER>       your GitHub username or organization
 <REPO>       3d-dots
-<VERSION>    0.1.0
+<VERSION>    0.2.1
 ```
 
 The distribution name is `3d-dots`; the import package is `threeddots`.
@@ -243,7 +243,7 @@ examples/
 
 Update the version in both `pyproject.toml` and
 `src/threeddots/__init__.py` (`__version__`) for each release. `VERSION` in this
-guide is `0.1.0`.
+guide is `0.2.1`.
 
 ### 6.2 Initialize the repository
 
@@ -337,7 +337,7 @@ git push
 
 ## 7. How other people install from GitHub
 
-### Option A â€” install directly from Git
+### Option A — install directly from Git
 
 ```bash
 pip install "git+https://github.com/<USER>/<REPO>.git"
@@ -355,7 +355,7 @@ With `uv`:
 uv add "git+https://github.com/<USER>/<REPO>.git"
 ```
 
-### Option B â€” download the ZIP from GitHub
+### Option B — download the ZIP from GitHub
 
 1. Open `https://github.com/<USER>/<REPO>`.
 2. **Code â†’ Download ZIP**.
@@ -379,7 +379,7 @@ source .venv/bin/activate
 pip install .
 ```
 
-### Option C â€” install from a GitHub Release
+### Option C — install from a GitHub Release
 
 Download `3d_dots-<VERSION>-py3-none-any.whl` from the release, then:
 

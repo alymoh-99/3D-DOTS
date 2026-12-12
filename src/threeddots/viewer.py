@@ -1000,12 +1000,13 @@ function subdivideFrame(frame, factor) {
   const pointCount = frame.pointCount;
   const edgeCount = frame.edgeCount;
   if (factor <= 1 || edgeCount === 0 || pointCount === 0) return frame;
+  /* One subdivision level per doubling of the requested multiplier: 2x splits
+     every edge in two, 4x in four.  Nothing else is allowed to add levels --
+     "4x" in the UI must mean exactly 4x, or the density buttons and the HUD
+     stop describing the geometry that is on screen.  Every new vertex is an
+     exact linear interpolation of an existing edge, so subdivision never moves
+     the surface: it only samples the same polylines more finely. */
   let levels = Math.max(1, Math.round(Math.log2(factor)));
-  // `high` spends one extra 4x subdivision level while the base edge budget
-  // still leaves room. `max` does not: its density comes from area fill, and
-  // stacking another power-of-two level on top would spend the vertex budget
-  // without making the surface any more solid.
-  if (!isMaxProfile && factor >= 4 && edgeCount <= 80_000) levels += 1;
   const requestedLevels = levels;
   // Hard safety cap: never explode a low-spec browser with a huge 4x mesh.
   while (
@@ -1085,8 +1086,22 @@ function buildAdjacency(pointCount, edges) {
 }
 
 /* Infer small polygon faces (triangles/quads) from the wireframe. This is a
-   library-side topology pass: simulation scripts do not need to emit faces. */
-function findSurfaceFaces(pointCount, edges, maxFaces) {
+   library-side topology pass: simulation scripts do not need to emit faces.
+
+   Inference only accepts *proven* cells, because a wrongly inferred cell is
+   filled with a flat patch and that patch is indistinguishable from real
+   geometry once it is on screen:
+
+   * a triangle needs all three edges (v-a, a-b, b-v) in the graph and a
+     non-zero area -- three collinear points are a line, not a face;
+   * a quad is the 4-cycle v-a-x-b-v, so all four sides must exist, and it is
+     rejected when either diagonal (v-x or a-b) already exists. With a diagonal
+     present the cell is two triangles and filling it as a quad would draw the
+     patch on top of them;
+   * the 4-cycle must be simple: bow-ties (whose opposite sides cross) come
+     from pick-any-common-neighbour search and always produce a folded, ugly
+     patch, so they are rejected by a turning test in the cell's own plane. */
+function findSurfaceFaces(points, pointCount, edges, maxFaces) {
   const adjacency = buildAdjacency(pointCount, edges);
   const neighbourSets = adjacency.map((list) => new Set(list));
   const edgeKeys = new Set();
@@ -1095,6 +1110,7 @@ function findSurfaceFaces(pointCount, edges, maxFaces) {
     const b = edges[e + 1];
     edgeKeys.add(a < b ? a * pointCount + b : b * pointCount + a);
   }
+  const hasEdge = (a, b) => edgeKeys.has(a < b ? a * pointCount + b : b * pointCount + a);
   const faces = [];
   const seen = new Set();
   const addFace = (ids) => {
@@ -1105,6 +1121,94 @@ function findSurfaceFaces(pointCount, edges, maxFaces) {
     faces.push(ids);
   };
 
+  const degenerate = (a, b, c) => {
+    const ax = points[a * 3];
+    const ay = points[a * 3 + 1];
+    const az = points[a * 3 + 2];
+    const ux = points[b * 3] - ax;
+    const uy = points[b * 3 + 1] - ay;
+    const uz = points[b * 3 + 2] - az;
+    const vx = points[c * 3] - ax;
+    const vy = points[c * 3 + 1] - ay;
+    const vz = points[c * 3 + 2] - az;
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const scale = (ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz);
+    // Area below ~0.1% of the edge lengths is a line, not a face.
+    return cx * cx + cy * cy + cz * cz <= scale * 1e-6;
+  };
+
+  const qx = new Float64Array(4);
+  const qy = new Float64Array(4);
+  /* A 4-cycle is simple when the polygon it traces turns consistently in its
+     own plane. A bow-tie reverses direction at least once, which no real cell
+     does for the small, near-planar cells this pass is meant to fill. */
+  const simpleQuad = (i0, i1, i2, i3) => {
+    const ids = [i0, i1, i2, i3];
+    let nx = 0;
+    let ny = 0;
+    let nz = 0;
+    for (let k = 0; k < 4; k += 1) {
+      const a = ids[k] * 3;
+      const b = ids[(k + 1) % 4] * 3;
+      const c = ids[(k + 2) % 4] * 3;
+      const ux = points[b] - points[a];
+      const uy = points[b + 1] - points[a + 1];
+      const uz = points[b + 2] - points[a + 2];
+      const vx = points[c] - points[a];
+      const vy = points[c + 1] - points[a + 1];
+      const vz = points[c + 2] - points[a + 2];
+      nx += uy * vz - uz * vy;
+      ny += uz * vx - ux * vz;
+      nz += ux * vy - uy * vx;
+    }
+    const norm = Math.hypot(nx, ny, nz);
+    if (!(norm > 1e-12)) return false;
+    // Orthonormal in-plane basis: b = normalize(n x u), c = normalize(n x b).
+    let ux = 0;
+    let uy = 0;
+    let uz = 0;
+    const ax = Math.abs(nx);
+    const ay = Math.abs(ny);
+    const az = Math.abs(nz);
+    if (ax <= ay && ax <= az) ux = 1;
+    else if (ay <= az) uy = 1;
+    else uz = 1;
+    let bx = uy * nz - uz * ny;
+    let by = uz * nx - ux * nz;
+    let bz = ux * ny - uy * nx;
+    const bl = Math.hypot(bx, by, bz) || 1;
+    bx /= bl; by /= bl; bz /= bl;
+    let cx = ny * bz - nz * by;
+    let cy = nz * bx - nx * bz;
+    let cz = nx * by - ny * bx;
+    const cl = Math.hypot(cx, cy, cz) || 1;
+    cx /= cl; cy /= cl; cz /= cl;
+    for (let k = 0; k < 4; k += 1) {
+      const o = ids[k] * 3;
+      qx[k] = points[o] * bx + points[o + 1] * by + points[o + 2] * bz;
+      qy[k] = points[o] * cx + points[o + 1] * cy + points[o + 2] * cz;
+    }
+    let area = 0;
+    for (let k = 0; k < 4; k += 1) {
+      const n = (k + 1) % 4;
+      area += qx[k] * qy[n] - qx[n] * qy[k];
+    }
+    if (!(Math.abs(area) > 1e-12)) return false;
+    const sign = area > 0 ? 1 : -1;
+    const turn = (a, b, c) =>
+      (qx[b] - qx[a]) * (qy[c] - qy[a]) - (qy[b] - qy[a]) * (qx[c] - qx[a]);
+    let positive = 0;
+    let negative = 0;
+    for (let k = 0; k < 4; k += 1) {
+      const value = turn(k, (k + 1) % 4, (k + 2) % 4);
+      if (value > 0) positive += 1;
+      else if (value < 0) negative += 1;
+    }
+    return sign > 0 ? negative === 0 : positive === 0;
+  };
+
   for (let v = 0; v < pointCount && faces.length < maxFaces; v += 1) {
     const neighbours = adjacency[v];
     if (neighbours.length < 2 || neighbours.length > 10) continue;
@@ -1112,26 +1216,26 @@ function findSurfaceFaces(pointCount, edges, maxFaces) {
       const a = neighbours[i];
       for (let j = i + 1; j < neighbours.length; j += 1) {
         const b = neighbours[j];
-        const connected = edgeKeys.has(
-          a < b ? a * pointCount + b : b * pointCount + a
-        );
-        if (connected) {
-          addFace([v, a, b]);
+        if (hasEdge(a, b)) {
+          if (!degenerate(v, a, b)) addFace([v, a, b]);
           continue;
         }
-        // A quad has an opposite corner x adjacent to both a and b.
+        // A quad has an opposite corner x adjacent to both a and b, and the
+        // cycle must not already carry a diagonal.
         let opposite = -1;
         const setA = neighbourSets[a];
         const setB = neighbourSets[b];
         const small = setA.size <= setB.size ? setA : setB;
         const large = small === setA ? setB : setA;
         for (const candidate of small) {
-          if (candidate !== v && large.has(candidate)) {
-            opposite = candidate;
-            break;
-          }
+          if (candidate === v || !large.has(candidate)) continue;
+          if (hasEdge(v, candidate)) continue;  // two triangles, not a quad
+          opposite = candidate;
+          break;
         }
-        if (opposite >= 0) addFace([v, a, opposite, b]);
+        if (opposite < 0) continue;
+        if (!simpleQuad(v, a, opposite, b)) continue;
+        addFace([v, a, opposite, b]);
       }
     }
   }
@@ -1224,17 +1328,24 @@ function buildCSR(pointCount, edges) {
   return { offset, neighbours };
 }
 
-/* Smooth only newly created vertices strongly and anchor vertices very
-   lightly. This removes stair-steps and jagged subdivision artifacts without
-   collapsing the original simulation silhouette. */
-function smoothPoints(points, edges, originalCount, iterations) {
+/* Relax only the vertices this pass generated (patch interiors). Vertices that
+   came from the simulation are copied verbatim: each one is a sample of the
+   real surface, so moving it -- even by a few percent -- changes the model and
+   makes the same scene look different at 2x/4x than at 1x. Subdivision
+   vertices stay put too: they sit exactly on their source segment and their
+   neighbours are collinear, so the Laplacian already leaves them where they
+   are. */
+function smoothPoints(points, edges, anchorCount, iterations) {
   const pointCount = points.length / 3;
   if (pointCount < 2 || iterations <= 0) return points;
+  const anchored = Math.min(Math.max(Math.round(anchorCount) || 0, 0), pointCount);
+  if (anchored >= pointCount) return points;
   const { offset, neighbours } = buildCSR(pointCount, edges);
   let current = points;
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     const next = new Float32Array(current.length);
-    for (let i = 0; i < pointCount; i += 1) {
+    if (anchored > 0) next.set(current.subarray(0, anchored * 3));
+    for (let i = anchored; i < pointCount; i += 1) {
       const start = offset[i];
       const end = offset[i + 1];
       if (end <= start) {
@@ -1253,7 +1364,7 @@ function smoothPoints(points, edges, originalCount, iterations) {
         z += current[j * 3 + 2];
       }
       const inverse = 1 / (end - start);
-      const factor = i < originalCount ? 0.06 : 0.34;
+      const factor = 0.34;
       next[i * 3] = current[i * 3] * (1 - factor) + x * inverse * factor;
       next[i * 3 + 1] = current[i * 3 + 1] * (1 - factor) + y * inverse * factor;
       next[i * 3 + 2] = current[i * 3 + 2] * (1 - factor) + z * inverse * factor;
@@ -1263,11 +1374,50 @@ function smoothPoints(points, edges, originalCount, iterations) {
   return current;
 }
 
+/* Hard safety net for the density passes. A generated vertex that leaves the
+   base frame's bounding box cannot be a point the simulation produced, so it is
+   clamped back into the box. Correct interpolation never trips this; it exists
+   so a pathological cell cannot throw spikes far off the model. */
+function baseBounds(points, pointCount) {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pointCount; i += 1) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const value = points[i * 3 + axis];
+      if (value < min[axis]) min[axis] = value;
+      if (value > max[axis]) max[axis] = value;
+    }
+  }
+  return { min, max };
+}
+
+function clampGenerated(points, start, bounds) {
+  let clamped = 0;
+  for (let i = start; i < points.length / 3; i += 1) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const value = points[i * 3 + axis];
+      if (value < bounds.min[axis]) {
+        points[i * 3 + axis] = bounds.min[axis];
+        clamped += 1;
+      } else if (value > bounds.max[axis]) {
+        points[i * 3 + axis] = bounds.max[axis];
+        clamped += 1;
+      }
+    }
+  }
+  return clamped;
+}
+
 /* Stitch nearby boundary vertices belonging to different parts. Part ids stay
    intact; the extra seam edges make the form read as one continuous body.
-   Spatial cells use packed integer keys and only vertices that already touch a
-   foreign part are candidates, so the pass stays affordable on dense `max`
-   frames where an array-of-strings hash would dominate the frame budget. */
+
+   A stitch edge is geometry that does not exist at `1x`, so it is only drawn
+   where the parts are effectively touching: the gap must be smaller than the
+   frame's own edge spacing. A radius-relative threshold would happily bridge a
+   real hole between two separate parts and drape a web over the model, which is
+   exactly the "shape broke when the point count went up" failure. Spatial cells
+   use packed integer keys and only vertices that already touch a foreign part
+   are candidates, so the pass stays affordable on dense `max` frames. */
 const STITCH_BIAS = 65536;
 const STITCH_BASE = 131072;
 function stitchCellKey(x, y, z) {
@@ -1287,14 +1437,26 @@ function crossPartBoundary(pointCount, edges, parts) {
   return boundary;
 }
 
-function stitchPartSeams(frame, sceneRadius, maxPoints, maxEdges) {
+function stitchPartSeams(frame, spacing, maxPoints, maxEdges) {
   if (partCount < 2 || !frame.parts) return frame;
   if (frame.pointCount > maxPoints || frame.edgeCount >= maxEdges) return frame;
-  const threshold = Math.max(sceneRadius * 0.03, 1e-6);
+  const local = Number(spacing);
+  const threshold = local > 0 ? local * 0.75 : 1e-6;
   const cellSize = Math.max(threshold, 1e-6);
   const thresholdSq = threshold * threshold;
-  const buckets = new Map();
+  /* Only vertices that already touch a foreign part can be stitched, so only
+     they are hashed and compared. Hashing every vertex (and building an
+     edge-key Set over every edge) made a 250k-vertex frame pay ~500 ms for a
+     pass that usually finds nothing: on the reference station the seam search
+     was the single most expensive step of the 2x switch. */
+  const boundary = crossPartBoundary(frame.pointCount, frame.edges, frame.parts);
+  const candidates = [];
   for (let i = 0; i < frame.pointCount; i += 1) {
+    if (boundary[i]) candidates.push(i);
+  }
+  if (!candidates.length) return frame;
+  const buckets = new Map();
+  for (const i of candidates) {
     const key = stitchCellKey(
       Math.floor(frame.points[i * 3] / cellSize),
       Math.floor(frame.points[i * 3 + 1] / cellSize),
@@ -1304,16 +1466,10 @@ function stitchPartSeams(frame, sceneRadius, maxPoints, maxEdges) {
     if (bucket) bucket.push(i);
     else buckets.set(key, [i]);
   }
-  const edgeKeys = new Set();
-  for (let e = 0; e < frame.edgeCount; e += 1) {
-    const a = frame.edges[e * 2];
-    const b = frame.edges[e * 2 + 1];
-    edgeKeys.add(a < b ? a * frame.pointCount + b : b * frame.pointCount + a);
-  }
-  const boundary = crossPartBoundary(frame.pointCount, frame.edges, frame.parts);
+  // Duplicate detection only has to cover the edges this pass adds.
+  const addedKeys = new Set();
   const extraEdges = [];
-  for (let i = 0; i < frame.pointCount; i += 1) {
-    if (!boundary[i]) continue;
+  for (const i of candidates) {
     if (frame.edgeCount * 2 + extraEdges.length >= maxEdges * 2) break;
     const px = frame.points[i * 3];
     const py = frame.points[i * 3 + 1];
@@ -1345,8 +1501,8 @@ function stitchPartSeams(frame, sceneRadius, maxPoints, maxEdges) {
     }
     if (best < 0) continue;
     const key = i < best ? i * frame.pointCount + best : best * frame.pointCount + i;
-    if (edgeKeys.has(key)) continue;
-    edgeKeys.add(key);
+    if (addedKeys.has(key)) continue;
+    addedKeys.add(key);
     extraEdges.push(i, best);
   }
   if (!extraEdges.length) return frame;
@@ -1430,7 +1586,11 @@ function emitQuadPatch(frame, face, k, sink) {
   const o3 = face[3] * 3;
   const stride = k + 1;
   const ids = new Int32Array(stride * stride);
-  const pointsStart = sink.points.length / 3;
+  /* Patch vertices are appended after the frame's own points, so their global
+     index is `sink.base` (frame.pointCount) plus their position in the scratch
+     buffer. Mixing the two spaces is what used to wire every patch to the
+     first vertices of the model and shred the shape. */
+  const pointsStart = sink.base + sink.points.length / 3;
   let added = 0;
   for (let j = 0; j <= k; j += 1) {
     const v = j / k;
@@ -1482,7 +1642,7 @@ function emitTriPatch(frame, face, k, sink) {
   const oc = face[2] * 3;
   const stride = k + 1;
   const ids = new Int32Array(stride * stride).fill(-1);
-  const pointsStart = sink.points.length / 3;
+  const pointsStart = sink.base + sink.points.length / 3;
   let added = 0;
   for (let j = 0; j <= k; j += 1) {
     for (let i = 0; i <= k - j; i += 1) {
@@ -1524,6 +1684,9 @@ function fillSurfacePatches(frame, faces, spacing, maxPoints, maxEdges) {
     points: [],
     edges: [],
     parts: frame.parts ? [] : null,
+    /* New patch vertices land after the frame's own geometry; emitters need
+       this base to emit global indices. */
+    base: frame.pointCount,
     dominant: 0
   };
   let patches = 0;
@@ -1587,6 +1750,7 @@ function solidifyFrame(base, ratio) {
   const canInfer = UI.surfaceFill && base.pointCount <= inferenceLimit;
   const faces = canInfer
     ? findSurfaceFaces(
+        base.points,
         base.pointCount,
         base.edges,
         Math.min(150000, Math.max(20000, base.edgeCount * 8))
@@ -1595,6 +1759,7 @@ function solidifyFrame(base, ratio) {
   let result = subdivideFrame(base, ratio);
   const originalCount = base.pointCount;
   const baseSpacing = medianEdgeLength(base);
+  const baseBox = baseBounds(base.points, base.pointCount);
   let patches = 0;
   let fillCapped = UI.surfaceFill && !canInfer;
   if (faces.length && baseSpacing > 0) {
@@ -1609,9 +1774,9 @@ function solidifyFrame(base, ratio) {
   }
   if (UI.surfaceSmoothing && result.pointCount > originalCount) {
     // Smoothing is O(points x degree) per pass. Above ~220k vertices one pass
-    // already removes the subdivision stair-steps, so skip the second to keep
-    // the density switch interactive instead of spending the frame budget on
-    // an imperceptible extra relaxation.
+    // already relaxes the patch interiors, so skip the second to keep the
+    // density switch interactive instead of spending the frame budget on an
+    // imperceptible extra pass.
     const passes = result.pointCount > 220000 ? 1 : solidSmoothingPasses;
     result.points = smoothPoints(
       result.points,
@@ -1620,14 +1785,12 @@ function solidifyFrame(base, ratio) {
       passes
     );
   }
+  if (result.pointCount > originalCount) {
+    result.pointsClamped = clampGenerated(result.points, originalCount, baseBox);
+  }
   let stitchSkipped = false;
   if (result.pointCount <= 300000) {
-    result = stitchPartSeams(
-      result,
-      Number(DATA.bounds.radius) || 1,
-      capPoints,
-      capEdges
-    );
+    result = stitchPartSeams(result, baseSpacing, capPoints, capEdges);
   } else {
     // The seam search is a spatial hash over every vertex; past this size it
     // costs more than the visual gain. Report it rather than stalling.
@@ -1665,19 +1828,23 @@ function applySurfacePass(frame, value = density) {
     result.points = smoothPoints(result.points, result.edges, originalCount, 2);
   }
   if (UI.surfaceFill) {
-    const { faces } = findSurfaceFaces(result.pointCount, result.edges, 70000);
+    const { faces } = findSurfaceFaces(
+      result.points,
+      result.pointCount,
+      result.edges,
+      70000
+    );
     result.surfaceFaces = faces.length;
     result = addFaceCentroids(result, faces, maxPoints, maxEdges);
     if (UI.surfaceSmoothing && result.pointCount > frame.pointCount) {
       result.points = smoothPoints(result.points, result.edges, originalCount, 1);
     }
+    if (result.pointCount > originalCount) {
+      const box = baseBounds(result.points, originalCount);
+      result.pointsClamped = clampGenerated(result.points, originalCount, box);
+    }
   }
-  result = stitchPartSeams(
-    result,
-    Number(DATA.bounds.radius) || 1,
-    maxPoints,
-    maxEdges
-  );
+  result = stitchPartSeams(result, medianEdgeLength(frame), maxPoints, maxEdges);
   result.crossNeighbors = buildCrossNeighbours(
     result.pointCount,
     result.edges,
@@ -1925,6 +2092,7 @@ function showFrame(index, force, requestLive) {
   currentStitchSkipped = Boolean(frame.stitchSkipped);
   if (force || currentPointCount < 0) rebuildGeometry(frame);
   else updateGeometry(frame);
+  updatePointScale();
   updateStats();
   const progress = frameCount > 1 ? (frameIndex / (frameCount - 1)) * 1000 : 0;
   $('timeline').value = String(Math.round(progress));
@@ -2008,11 +2176,28 @@ function resetView() {
   controls.update();
 }
 
+/* Vertex markers are a fixed world size, so a denser frame packs more of them
+   into the same screen area until they merge into a bright fog that hides the
+   lines underneath. Shrinking and fading them with the density keeps the
+   silhouette readable and makes 4x look like a denser version of 1x instead of
+   a different, blotchy object. */
+function markerScale() {
+  const ratio = Math.max(density / Math.max(baseDensity, 1e-9), 1);
+  return clamp(1 / Math.sqrt(ratio), 0.32, 1);
+}
+
+function updatePointScale() {
+  const scale = markerScale();
+  pointMaterial.size =
+    Number(UI.pointSize) * radius * (UI.lowSpec ? 1.35 : 1) * scale;
+  pointMaterial.opacity = clamp(0.62 * (0.55 + 0.45 * scale), 0.3, 0.62);
+}
+
 function applyLowSpec(enabled) {
   UI.lowSpec = Boolean(enabled);
   $('lowSpec').checked = UI.lowSpec;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, UI.lowSpec ? 1 : 2));
-  pointMaterial.size = Number(UI.pointSize) * radius * (UI.lowSpec ? 1.35 : 1);
+  updatePointScale();
   updateStats();
 }
 
